@@ -1,9 +1,21 @@
 """Inngangspunkt: python -m jobbsok"""
 
+import logging
+import sys
+
+from jobbsok.konfig import les_preferanser
+from jobbsok.tjeneste import finn_jobber
+
 
 def main() -> None:
-    # TODO: hent fra alle kilder, fjern duplikater, filtrer, skriv ut resultatet
-    raise NotImplementedError
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
+    # Windows kan mangle tegn (f.eks. emoji) når utskriften sendes til fil
+    sys.stdout.reconfigure(errors="replace")
+
+    jobber = finn_jobber(les_preferanser())
+    for jobb in jobber:
+        print(f"{jobb.tittel}\n  {jobb.arbeidsgiver}, {jobb.sted}\n  {jobb.url}\n")
+    print(f"Fant {len(jobber)} jobber")
 
 
 if __name__ == "__main__":

@@ -5,3 +5,4 @@ __pycache__/
 preferanser.toml
 /data/
 .ruff_cache/
+*.egg-info/
