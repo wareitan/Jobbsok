@@ -3,7 +3,14 @@ from jobbsok.modell import Jobb
 
 
 def lag_jobb(tittel: str, sted: str = "Trondheim") -> Jobb:
-    return Jobb(kilde="test", id="1", tittel=tittel, arbeidsgiver="Firma", sted=sted, url="https://example.com")
+    return Jobb(
+        kilde="test",
+        id="1",
+        tittel=tittel,
+        arbeidsgiver="Firma",
+        sted=sted,
+        url="https://example.com",
+    )
 
 
 def test_fjerner_utelukkede_ord():

@@ -1,4 +1,5 @@
 """REST-API. Start med: uvicorn jobbsok.api:app --reload"""
+
 from fastapi import FastAPI
 
 app = FastAPI(title="jobbsok")
