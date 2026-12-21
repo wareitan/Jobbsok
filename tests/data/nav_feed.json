@@ -1,0 +1,65 @@
+{
+  "version": "1.0",
+  "title": "Stillingsfeeden fra arbeidsplassen.no",
+  "next_url": "/api/v1/feed/side-2",
+  "id": "side-1",
+  "next_id": "side-2",
+  "items": [
+    {
+      "id": "aaaa",
+      "url": "/api/v1/feedentry/aaaa",
+      "title": "Studentassistent i IT-støtte",
+      "date_modified": "2026-12-20T09:00:00+01:00",
+      "_feed_entry": {
+        "uuid": "aaaa",
+        "status": "ACTIVE",
+        "title": " Studentassistent i IT-støtte ",
+        "businessName": "Eksempel AS",
+        "municipal": "TRONDHEIM",
+        "sistEndret": "2026-12-20T09:00:00+01:00"
+      }
+    },
+    {
+      "id": "bbbb",
+      "url": "/api/v1/feedentry/bbbb",
+      "title": "Sommerjobb som utvikler",
+      "date_modified": "2026-12-20T10:00:00+01:00",
+      "_feed_entry": {
+        "uuid": "bbbb",
+        "status": "ACTIVE",
+        "title": "Sommerjobb som utvikler",
+        "businessName": "Testbanken ASA",
+        "municipal": "NORDRE FOLLO",
+        "sistEndret": "2026-12-20T10:00:00+01:00"
+      }
+    },
+    {
+      "id": "cccc",
+      "url": "/api/v1/feedentry/cccc",
+      "title": "Servitør",
+      "date_modified": "2026-12-20T11:00:00+01:00",
+      "_feed_entry": {
+        "uuid": "cccc",
+        "status": "INACTIVE",
+        "title": "Servitør",
+        "businessName": "Kafé Eksempel",
+        "municipal": "OSLO",
+        "sistEndret": "2026-12-20T11:00:00+01:00"
+      }
+    },
+    {
+      "id": "bbbb",
+      "url": "/api/v1/feedentry/bbbb",
+      "title": "Sommerjobb som utvikler",
+      "date_modified": "2026-12-21T08:00:00+01:00",
+      "_feed_entry": {
+        "uuid": "bbbb",
+        "status": "INACTIVE",
+        "title": "Sommerjobb som utvikler",
+        "businessName": "Testbanken ASA",
+        "municipal": "NORDRE FOLLO",
+        "sistEndret": "2026-12-21T08:00:00+01:00"
+      }
+    }
+  ]
+}

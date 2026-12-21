@@ -3,5 +3,5 @@ __pycache__/
 *.pyc
 .pytest_cache/
 preferanser.toml
-data/
+/data/
 .ruff_cache/
