@@ -1,0 +1,10 @@
+# Kopier til preferanser.toml og tilpass. preferanser.toml lastes ikke opp til GitHub.
+
+steder = ["Trondheim", "Digitalt"]
+maks_stillingsprosent = 40
+
+# Jobber med disse ordene i tittelen rangeres høyt
+foretrukne_ord = ["utvikler", "IT-støtte", "studentassistent", "privatlærer"]
+
+# Jobber med disse ordene i tittelen fjernes
+utelukk_ord = ["servitør", "telefonsalg", "sykepleier"]
