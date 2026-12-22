@@ -2,11 +2,18 @@
 
 Et lite verktøy som henter studentjobber fra flere norske jobbsider, filtrerer dem etter egne preferanser og viser dem på en nettside.
 
-![Nettsiden med tre oppdiktede annonser fra demokilden](docs/skjermbilde.jpg)
+![Jobber: tre rangerte annonser, der to er merket med «Ny i ditt søk»](docs/skjermbilde.jpg)
 
-![Mine søknader med status, frist og notat for tre oppdiktede jobber](docs/soknader.jpg)
+*Alle skjermbildene viser oppdiktede annonser. Du kan [prøve demoen](#prøv-demoen) selv, uten nett.*
 
-*Skjermbildene viser oppdiktede annonser fra demokilden.*
+<details>
+<summary>Se «Mine søknader» og «Preferanser»</summary>
+
+![Mine søknader: status, frist og notat for hver jobb](docs/soknader.jpg)
+
+![Preferanser: skjemaet til venstre, og listen det gir til høyre](docs/preferanser.jpg)
+
+</details>
 
 > 🚧 Under arbeid (desember 2026).
 
@@ -34,7 +41,7 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 | TIHLDE | Ekte | [Åpent API](https://github.com/TIHLDE/Photon/blob/main/apps/api/src/routes/job/list.ts) uten nøkkel. Jeg har ingen egen avtale, så det hentes høyst én gang i timen mens API-et kjører, også etter en feil, og bare til lokal bruk |
 | FINN | **Demo** (av som standard) | [Brukervilkårene](https://www.finn.no/vilkar/brukervilkar-finn) forbyr automatisk henting uten skriftlig samtykke. Kilden `finn-demo` er fire oppdiktede annonser |
 
-Velg kilder med `kilder` i `preferanser.toml`. Med `kilder = ["finn-demo"]` kan du prøve hele flyten uten nett: fire annonser blir til én, fordi resten er et duplikat, på feil sted eller får for få poeng.
+Velg kilder med `kilder` i `preferanser.toml`.
 
 Testene bruker bare fiktive annonser.
 
@@ -46,15 +53,37 @@ kilder (nav, tihlde, finn-demo) → filter → duplikatfjerning → rangering �
 ```
 
 ## Kom i gang
+Du trenger Python 3.12 eller nyere.
 ```bash
+git clone https://github.com/wareitan/jobbsok.git
+cd jobbsok
 python -m venv .venv
-.venv\Scripts\activate        # Windows
+.venv\Scripts\activate        # Mac og Linux: source .venv/bin/activate
 pip install -r requirements.txt
+```
+
+### Prøv demoen
+Demoen har fire oppdiktede annonser og trenger ikke nett. Den kjører i sin egen mappe, så den rører ikke dine egne søknader og preferanser.
+```bash
+cd demo
+uvicorn jobbsok.api:app --port 8001
+```
+
+1. Åpne http://127.0.0.1:8001. Fire annonser er blitt til én: Resten er et duplikat, på feil sted eller får for få poeng.
+2. Gå til **Preferanser** og fjern stedet «Trondheim». Nå passer to jobber.
+3. Tøm feltet «Laveste poengsum». Nå passer alle tre, og «Senior utvikler» står nederst med −2 poeng.
+4. Gå tilbake til **Jobber**. De to du ikke har sett før, er merket med «Ny i ditt søk».
+5. Trykk **Lagre** på en jobb, og gå til **Mine søknader**. Der kan du endre status, frist og notat.
+
+Stopp med Ctrl+C, og gå tilbake med `cd ..`. Vil du begynne på nytt, sletter du `demo/preferanser.toml` og mappen `demo/data`.
+
+### Med ekte annonser
+```bash
 cp eksempel-preferanser.toml preferanser.toml
 python -m jobbsok
 ```
 
-Start nettsiden og API-et:
+Det viser jobbene i terminalen. Start nettsiden og API-et slik:
 ```bash
 uvicorn jobbsok.api:app
 ```

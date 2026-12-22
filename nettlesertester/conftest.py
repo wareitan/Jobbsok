@@ -18,6 +18,7 @@ from jobbsok.modell import Jobb
 
 # Klokken i nettleseren står stille til testen flytter den, så ingen test må vente på ekte
 START = "2027-01-04T12:00:00+01:00"
+LITT_FOR = "2027-01-04T11:59:00+01:00"
 
 
 def _nede() -> list[Jobb]:
@@ -75,6 +76,7 @@ def kilder(monkeypatch):
 
 @pytest.fixture
 def page(page):
-    page.clock.install(time=START)
+    # Klokken går til den stoppes, og kan ikke stilles tilbake. Derfor starter den litt før
+    page.clock.install(time=LITT_FOR)
     page.clock.pause_at(START)
     return page

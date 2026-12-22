@@ -1,0 +1,14 @@
+# Preferansene til demoen. Se «Prøv demoen» i README.
+# Endringer du gjør på nettsiden, lagres i demo/preferanser.toml, så denne filen står urørt.
+
+kilder = ["finn-demo"] # fire oppdiktede annonser, så demoen trenger ikke nett
+steder = ["Trondheim"]
+utelukk_ord = ["servitør"]
+min_poeng = 1
+
+[poeng]
+sommerjobb = 5
+student = 4
+utvikler = 4
+"IT" = 3
+senior = -6

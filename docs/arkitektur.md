@@ -70,6 +70,8 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | Første besøk regnes per kilde | Er NAV nede første gang, blir ikke alle NAV-jobbene merket når den kommer tilbake | Slår du på en ny kilde, merkes ikke jobbene som ligger der fra før |
 | En jobb kjennes igjen på id-en | Samme id som i `/jobber` og «Mine søknader» | Ligger jobben på to kilder og den første er nede, får den en annen id og kan bli merket på nytt |
 | Annonsetekst settes inn med `textContent` | Annonsene er skrevet av andre, og HTML i en tittel skal ikke kunne kjøre kode | Formatering i titler vises som vanlig tekst |
+| Demoen har egen mappe og egen port | Den kan prøves og vises fram uten å vise eller endre dine egne søknader. Nettleseren husker også sette jobber for seg | Poengene i `demo/` må holdes ved like for hånd. En test sjekker at de stemmer med README |
+| `httpx` til kildene og `httpx2` til testklienten | Testklienten går over til `httpx2`, og advarer uten den. Kildene virker som før, så de er ikke flyttet | To nesten like pakker til kildene eventuelt flyttes også |
 | Demodata for FINN | Vilkårene tillater ikke automatisk henting | Ingen ekte FINN-jobber |
 
 ## NAVs vilkår og lagrede søknader

@@ -1,7 +1,12 @@
+from pathlib import Path
+
 from jobbsok.duplikater import fjern_duplikater
 from jobbsok.kilder import finn
+from jobbsok.konfig import les_preferanser
 from jobbsok.modell import Jobb
 from jobbsok.tjeneste import finn_jobber
+
+DEMO = Path(__file__).parent.parent / "demo" / "eksempel-preferanser.toml"
 
 
 def test_felter_mappes_riktig():
@@ -38,3 +43,12 @@ def test_demodata_gjennom_hele_flyten():
     }
     rangert = finn_jobber(preferanser, [finn])
     assert [(r.jobb.id, r.poeng) for r in rangert] == [("1", 9)]
+
+
+def test_demoen_i_readme_stemmer():
+    preferanser = les_preferanser(DEMO)
+    assert [r.poeng for r in finn_jobber(preferanser)] == [9]
+    preferanser["steder"] = []
+    assert [r.poeng for r in finn_jobber(preferanser)] == [9, 7]
+    del preferanser["min_poeng"]
+    assert [r.poeng for r in finn_jobber(preferanser)] == [9, 7, -2]

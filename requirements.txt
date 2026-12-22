@@ -1,4 +1,5 @@
 httpx
+httpx2 # brukes av testklienten i FastAPI
 fastapi
 uvicorn
 tomlkit

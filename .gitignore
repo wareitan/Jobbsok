@@ -5,6 +5,7 @@ __pycache__/
 preferanser.toml
 preferanser.toml.tmp
 /data/
+/demo/data/
 .ruff_cache/
 *.egg-info/
 /prosjektkart.html
