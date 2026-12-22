@@ -1,4 +1,4 @@
-"""Kobler sammen kilder, duplikatfjerning og filter.
+"""Kobler sammen kilder, duplikatfjerning, filter og rangering.
 
 Både kommandolinjen (__main__.py) og API-et bruker denne modulen, så logikken
 finnes bare ett sted.
@@ -12,6 +12,7 @@ from jobbsok.duplikater import fjern_duplikater
 from jobbsok.filter import filtrer
 from jobbsok.kilder import nav
 from jobbsok.modell import Jobb
+from jobbsok.rangering import RangertJobb, ranger
 
 logger = logging.getLogger(__name__)
 
@@ -20,8 +21,11 @@ logger = logging.getLogger(__name__)
 KILDER = (nav,)
 
 
-def finn_jobber(preferanser: dict, kilder: Iterable[ModuleType] = KILDER) -> list[Jobb]:
-    """Henter fra alle kildene, fjerner duplikater og filtrerer etter preferansene."""
+def finn_jobber(preferanser: dict, kilder: Iterable[ModuleType] = KILDER) -> list[RangertJobb]:
+    """Henter fra alle kildene, fjerner duplikater, filtrerer og rangerer.
+
+    Er min_poeng satt i preferansene, tas bare jobber med minst så mange poeng med.
+    """
     jobber: list[Jobb] = []
     for kilde in kilder:
         try:
@@ -29,4 +33,9 @@ def finn_jobber(preferanser: dict, kilder: Iterable[ModuleType] = KILDER) -> lis
         except Exception:
             # Bredt med vilje: en feil i én kilde skal aldri stoppe de andre
             logger.exception("Kilden %s feilet, fortsetter uten den", kilde.__name__)
-    return filtrer(fjern_duplikater(jobber), preferanser)
+    aktuelle = filtrer(fjern_duplikater(jobber), preferanser)
+    rangert = ranger(aktuelle, preferanser.get("poeng", {}))
+    min_poeng = preferanser.get("min_poeng")
+    if min_poeng is None:
+        return rangert
+    return [r for r in rangert if r.poeng >= min_poeng]

@@ -26,6 +26,11 @@ ANNONSE_URL = "https://arbeidsplassen.nav.no/stillinger/stilling/{uuid}"
 TIMEOUT = 30.0
 
 
+def _rydd(tekst: str | None) -> str:
+    """Fjerner linjeskift og doble mellomrom. Manglende felt gir tom tekst."""
+    return " ".join((tekst or "").split())
+
+
 def parse(oppforinger: list[dict]) -> list[Jobb]:
     """Gjør feed-oppføringer (i rekkefølge) om til aktive Jobb-objekter."""
     siste: dict[str, dict] = {}
@@ -38,10 +43,10 @@ def parse(oppforinger: list[dict]) -> list[Jobb]:
         Jobb(
             kilde="nav",
             id=uuid,
-            tittel=(entry.get("title") or "").strip(),
-            arbeidsgiver=(entry.get("businessName") or "").strip(),
+            tittel=_rydd(entry.get("title")),
+            arbeidsgiver=_rydd(entry.get("businessName")),
             # NAV skriver kommunen med store bokstaver, f.eks. "TRONDHEIM"
-            sted=(entry.get("municipal") or "").strip().title(),
+            sted=_rydd(entry.get("municipal")).title(),
             url=ANNONSE_URL.format(uuid=uuid),
         )
         for uuid, entry in siste.items()

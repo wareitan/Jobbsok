@@ -3,8 +3,23 @@
 steder = ["Trondheim", "Digitalt"]
 maks_stillingsprosent = 40
 
-# Jobber med disse ordene i tittelen rangeres høyt
-foretrukne_ord = ["utvikler", "IT-støtte", "studentassistent", "privatlærer"]
-
 # Jobber med disse ordene i tittelen fjernes
 utelukk_ord = ["servitør", "telefonsalg", "sykepleier"]
+
+# Vis bare jobber med minst så mange poeng. Fjern linjen for å se alle.
+min_poeng = 1
+
+# Poeng for ord i tittelen. Høyest sum vises øverst, og minus trekker ned.
+# Ord på tre bokstaver eller færre må stå alene, lengre ord kan være del av et ord.
+[poeng]
+sommerjobb = 5
+sommerstudent = 5
+internship = 5
+student = 4
+utvikler = 4
+"IT" = 3
+deltid = 2
+senior = -6
+erfaren = -6
+leder = -6
+phd = -6

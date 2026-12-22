@@ -64,6 +64,11 @@ def test_null_felter_krasjer_ikke():
     assert jobb.sted == ""
 
 
+def test_rydder_linjeskift_og_doble_mellomrom():
+    entry = {"uuid": "x", "status": "ACTIVE", "title": "Vi søker\nHR-sjef  nå"}
+    assert nav.parse([{"_feed_entry": entry}])[0].tittel == "Vi søker HR-sjef nå"
+
+
 @pytest.fixture
 def falsk_nav(monkeypatch):
     """Later som NAV har tre sider med én aktiv annonse på hver."""

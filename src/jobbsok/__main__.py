@@ -13,8 +13,11 @@ def main() -> None:
     sys.stdout.reconfigure(errors="replace")
 
     jobber = finn_jobber(les_preferanser())
-    for jobb in jobber:
-        print(f"{jobb.tittel}\n  {jobb.arbeidsgiver}, {jobb.sted}\n  {jobb.url}\n")
+    for rangert in jobber:
+        jobb = rangert.jobb
+        print(jobb.tittel)
+        print(f"  {rangert.forklaring()}")
+        print(f"  {jobb.arbeidsgiver}, {jobb.sted}\n  {jobb.url}\n")
     print(f"Fant {len(jobber)} jobber")
 
 
