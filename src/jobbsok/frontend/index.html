@@ -7,12 +7,19 @@
   <meta name="description" content="Studentjobber, rangert etter dine preferanser.">
   <link rel="icon" href="ikon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="stil.css">
+  <script src="felles.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
   <header>
     <div class="bredde">
-      <p class="merke">jobbsok</p>
+      <div class="topp">
+        <p class="merke">jobbsok</p>
+        <nav aria-label="Hovedmeny">
+          <a href="./" aria-current="page">Jobber</a>
+          <a href="soknader.html">Mine søknader</a>
+        </nav>
+      </div>
       <h1 id="overskrift">Henter jobber …</h1>
       <p id="ingress">Første gang kan det ta noen sekunder.</p>
     </div>

@@ -4,7 +4,9 @@ Et lite verktøy som henter studentjobber fra flere norske jobbsider, filtrerer 
 
 ![Nettsiden med tre oppdiktede annonser fra demokilden](docs/skjermbilde.jpg)
 
-*Skjermbildet viser oppdiktede annonser fra demokilden.*
+![Mine søknader med status, frist og notat for tre oppdiktede jobber](docs/soknader.jpg)
+
+*Skjermbildene viser oppdiktede annonser fra demokilden.*
 
 > 🚧 Under arbeid (desember 2026).
 
@@ -20,13 +22,12 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 - Mellomlagrer annonsene, så ikke hvert API-kall går på nettet
 - Nettside med søk, sortering og valg av kilde. Virker på mobil og i mørkt tema
 - Kommandolinje og REST-API
-- Lagrer søknader med status, notat og frist, foreløpig bare gjennom API-et
+- «Mine søknader»: lagre jobber og følg dem med status, frist og notat, også etter at annonsen er borte
 
 **Ikke laget ennå:** filter på stillingsprosent. `maks_stillingsprosent` i eksempelfilen har derfor ingen virkning.
 
 ## Veien videre
-1. **Mine søknader:** en egen side der du lagrer jobber og følger dem fra lagret til svar. Databasen og endepunktene er på plass
-2. **Preferanseside:** endre steder, ord og poeng i nettleseren i stedet for i en fil
+- **Preferanseside:** endre steder, ord og poeng i nettleseren i stedet for i en fil
 
 ## Datakilder
 | Kilde | Data | Grunnlag |
@@ -62,10 +63,11 @@ uvicorn jobbsok.api:app
 
 Åpne http://127.0.0.1:8000.
 
-- `/`: nettsiden
+- `/`: jobbene
+- `/soknader.html`: søknadene dine
 - `GET /jobber`: alle jobbene som passer, de beste først
 - `GET /jobber/{id}`: én jobb, for eksempel `/jobber/nav-123`
-- `GET /soknader`: søknadene dine, nærmeste frist først
+- `GET /soknader`: alle søknadene, tidligste frist først
 - `POST /soknader`: lagre en jobb, for eksempel `{"id": "nav-123"}`
 - `PATCH /soknader/{id}`: endre status, notat eller frist
 - `DELETE /soknader/{id}`: slett en søknad

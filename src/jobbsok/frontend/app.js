@@ -1,40 +1,15 @@
 // Henter jobbene én gang fra GET /jobber. Søk, sortering og kildevalg skjer her i
-// nettleseren, så siden svarer med en gang.
-//
-// Annonsene er skrevet av andre. All tekst settes derfor inn med textContent, aldri
-// som HTML. Da vises <script> i en tittel som vanlig tekst i stedet for å kjøre.
+// nettleseren, så siden svarer med en gang. Felles funksjoner ligger i felles.js.
 
-const KILDENAVN = { nav: "NAV", tihlde: "TIHLDE", "finn-demo": "FINN-demo" };
 const PER_SIDE = 50;
-
-const el = (id) => document.getElementById(id);
 
 // Alt som bestemmer hva siden viser. Endres noe her, kalles vis()
 const tilstand = { jobber: [], sok: "", sortering: "poeng", kilde: null, antall: PER_SIDE };
 
-/** Lager et element med klasse og innhold. Tekst blir alltid tekst, aldri HTML. */
-function lag(tagg, klasse, ...innhold) {
-  const element = document.createElement(tagg);
-  if (klasse) element.className = klasse;
-  element.append(...innhold);
-  return element;
-}
+// Hva vi vet om lagringen av hver jobb, ut fra id-en
+const lagring = { lagret: new Set(), underveis: new Set(), feil: new Map() };
 
-const kildenavn = (kilde) => KILDENAVN[kilde] ?? kilde;
 const antallJobber = (n) => (n === 1 ? "1 jobb" : `${n} jobber`);
-
-/** Lokal dato fra "2027-01-17". new Date(tekst) ville tolket den som UTC. */
-function lesDato(tekst) {
-  const [ar, maned, dag] = tekst.split("-").map(Number);
-  return new Date(ar, maned - 1, dag);
-}
-
-function dagerIgjen(frist) {
-  const idag = new Date();
-  idag.setHours(0, 0, 0, 0);
-  // Avrundes fordi et døgn er 23 eller 25 timer når klokken stilles
-  return Math.round((lesDato(frist) - idag) / (24 * 60 * 60 * 1000));
-}
 
 // --- Søk og sortering ---
 
@@ -83,19 +58,68 @@ function lagJobb(jobb, hoyeste) {
   const niva = andel >= 0.75 ? "hoy" : andel >= 0.5 ? "middels" : "";
   const poeng = lag("div", `poeng ${hoyeste > 0 ? niva : ""}`, lag("b", "", jobb.poeng), "poeng");
 
-  const lenke = lag("a", "", jobb.tittel || "Uten tittel");
-  lenke.href = jobb.url;
-  lenke.target = "_blank";
-  lenke.rel = "noopener noreferrer";
-
   const treff = Object.entries(jobb.treff).map(([ord, vekt]) =>
     lag("li", vekt < 0 ? "minus" : "", `${ord} `, lag("b", "", vekt < 0 ? `−${-vekt}` : `+${vekt}`)),
   );
   const hvem = [jobb.arbeidsgiver, jobb.sted].filter(Boolean).join(" · ");
-  const om = lag("div", "", lag("h2", "", lenke), lag("p", "hvem", hvem));
+  const om = lag("div", "", lagTittel(jobb), lag("p", "hvem", hvem));
   if (treff.length) om.append(lag("ul", "treff", ...treff));
 
-  return lag("li", "jobb", poeng, om, lagFrist(jobb));
+  return lag("li", "jobb annonse", poeng, om, lag("div", "side", lagFrist(jobb), lagLagring(jobb)));
+}
+
+/** «Lagre»-knappen, eller en lenke til søknadene når API-et har bekreftet lagringen. */
+function lagLagring(jobb) {
+  const boks = lag("div", "lagring");
+  boks.id = `lagring-${jobb.id}`;
+  if (lagring.lagret.has(jobb.id)) {
+    const lenke = lag("a", "", "✓ Lagret");
+    lenke.href = "soknader.html";
+    lenke.ariaLabel = `${jobb.tittel} er lagret. Gå til Mine søknader`;
+    boks.append(lenke);
+    return boks;
+  }
+  const underveis = lagring.underveis.has(jobb.id);
+  const knapp = lagKnapp(underveis ? "Lagrer …" : "Lagre", "stille", () => lagre(jobb));
+  knapp.ariaLabel = `${knapp.textContent} ${jobb.tittel}`;
+  boks.append(knapp);
+  if (lagring.feil.has(jobb.id)) {
+    const feil = lag("p", "beskjed", lag("b", "", lagring.feil.get(jobb.id)));
+    feil.role = "alert";
+    boks.append(feil);
+  }
+  return boks;
+}
+
+/** Bytter ut bare knappen, så resten av listen og fokus blir stående. */
+function visLagring(jobb) {
+  const gammel = el(`lagring-${jobb.id}`);
+  if (!gammel) return; // jobben er skjult av søket
+  const haddeFokus = gammel.contains(document.activeElement);
+  const ny = lagLagring(jobb);
+  gammel.replaceWith(ny);
+  if (haddeFokus) ny.firstChild.focus();
+}
+
+async function lagre(jobb) {
+  if (lagring.underveis.has(jobb.id)) return;
+  lagring.underveis.add(jobb.id);
+  lagring.feil.delete(jobb.id);
+  visLagring(jobb);
+  try {
+    await kall("POST", "soknader", { id: jobb.id });
+    lagring.lagret.add(jobb.id);
+  } catch (feil) {
+    if (feil.status === 409) {
+      lagring.lagret.add(jobb.id); // lagret fra før, for eksempel i en annen fane
+    } else {
+      console.error(feil);
+      const borte = feil.status === 404;
+      lagring.feil.set(jobb.id, borte ? "Annonsen er borte. Last siden på nytt." : "Ikke lagret. Prøv igjen.");
+    }
+  }
+  lagring.underveis.delete(jobb.id);
+  visLagring(jobb);
 }
 
 /** Knapper for kildene. Er det bare én kilde, er det ingenting å velge mellom. */
@@ -103,26 +127,15 @@ function visKilder() {
   const kilder = [...new Set(tilstand.jobber.map((jobb) => jobb.kilde))];
   const knapper = [null, ...kilder].map((kilde) => {
     const antall = tilstand.jobber.filter((jobb) => !kilde || jobb.kilde === kilde).length;
-    const knapp = lag("button", "", `${kilde ? kildenavn(kilde) : "Alle"} ${antall}`);
-    knapp.type = "button";
-    knapp.setAttribute("aria-pressed", kilde === tilstand.kilde);
-    knapp.onclick = () => {
+    const knapp = lagKnapp(`${kilde ? kildenavn(kilde) : "Alle"} ${antall}`, "", () => {
       for (const annen of knapper) annen.setAttribute("aria-pressed", annen === knapp);
       endre({ kilde });
-    };
+    });
+    knapp.setAttribute("aria-pressed", kilde === tilstand.kilde);
     return knapp;
   });
   el("kilder").replaceChildren(...knapper);
   el("kilder").hidden = kilder.length < 2;
-}
-
-function visMelding(tittel, tekst, knappetekst, handling) {
-  const [h2, p, knapp] = el("melding").children;
-  h2.textContent = tittel;
-  p.textContent = tekst;
-  knapp.textContent = knappetekst;
-  knapp.onclick = handling;
-  el("melding").hidden = false;
 }
 
 function vis() {
@@ -155,34 +168,35 @@ function nullstill() {
 // --- Henting ---
 
 function visLasting() {
-  el("overskrift").textContent = "Henter jobber …";
-  el("ingress").textContent = "Første gang kan det ta noen sekunder.";
+  visOverskrift("Henter jobber …", "Første gang kan det ta noen sekunder.");
   el("antall").textContent = "";
   el("kontroller").inert = true;
-  el("melding").hidden = true;
-  const rader = Array.from({ length: 4 }, () => lag("li", "jobb laster", lag("i"), lag("i")));
-  el("liste").replaceChildren(...rader);
+  visLasterader();
+}
+
+/** Finner ut hvilke jobber som er lagret. Feiler det, vises jobbene likevel. */
+async function hentLagrede() {
+  try {
+    const soknader = await kall("GET", "soknader");
+    lagring.lagret = new Set(soknader.map((soknad) => soknad.id));
+  } catch (feil) {
+    console.error(feil);
+  }
 }
 
 async function hent() {
   visLasting();
   try {
-    const svar = await fetch("jobber");
-    if (!svar.ok) throw new Error(`API-et svarte ${svar.status}`);
-    tilstand.jobber = await svar.json();
+    [tilstand.jobber] = await Promise.all([kall("GET", "jobber"), hentLagrede()]);
   } catch (feil) {
     console.error(feil);
-    el("liste").replaceChildren();
-    el("overskrift").textContent = "Fikk ikke hentet jobbene";
-    el("ingress").textContent = "";
-    visMelding("API-et svarer ikke som det skal", "Sjekk at det kjører, og se etter feil i terminalen.", "Prøv igjen", hent);
+    visHentefeil("Fikk ikke hentet jobbene", hent);
     return;
   }
 
   if (!tilstand.jobber.length) {
     el("liste").replaceChildren();
-    el("overskrift").textContent = "Ingen jobber akkurat nå";
-    el("ingress").textContent = "";
+    visOverskrift("Ingen jobber akkurat nå");
     visMelding(
       "Listen er tom",
       "Enten passer ingen annonser med preferanser.toml, eller så svarer ikke kildene. Feil hos kildene står i terminalen.",
@@ -192,8 +206,7 @@ async function hent() {
     return;
   }
 
-  el("overskrift").textContent = `${antallJobber(tilstand.jobber.length)} som passer deg`;
-  el("ingress").textContent = "Ordene under hver jobb viser hvorfor den fikk poengene.";
+  visOverskrift(`${antallJobber(tilstand.jobber.length)} som passer deg`, "Ordene under hver jobb viser hvorfor den fikk poengene.");
   el("kontroller").inert = false;
   visKilder();
   vis();
@@ -208,6 +221,13 @@ el("flere").onclick = () => {
   el("liste").children[forste].querySelector("a").focus();
 };
 el("kontroller").onsubmit = (hendelse) => hendelse.preventDefault();
+
+// «Tilbake» kan vise en gammel kopi av siden, så sjekk på nytt hva som er lagret
+window.addEventListener("pageshow", async (hendelse) => {
+  if (!hendelse.persisted) return;
+  await hentLagrede();
+  tilstand.jobber.forEach(visLagring);
+});
 
 // Nettleseren kan huske valgene etter en oppdatering, så les dem fra feltene
 tilstand.sok = el("sok").value.trim();

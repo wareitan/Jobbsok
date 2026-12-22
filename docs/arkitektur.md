@@ -8,9 +8,11 @@
 5. **Rangering** (`rangering.py`): gir poeng for ord i tittelen og forklarer poengsummen.
 6. **Tjeneste** (`tjeneste.py`): kjører hele flyten. Brukes av både kommandolinjen og API-et.
 7. **API** (`api.py`): FastAPI-app som serverer de rangerte jobbene og nettsiden.
-8. **Nettside** (`frontend/`): henter `GET /jobber` én gang. Søk, sortering og kildevalg skjer i nettleseren.
+8. **Nettside** (`frontend/`): to sider som deler `felles.js` og `stil.css`.
+   - **Jobber** (`index.html`, `app.js`): henter `GET /jobber` én gang. Søk, sortering og kildevalg skjer i nettleseren.
+   - **Mine søknader** (`soknader.html`, `soknader.js`): viser lagrede søknader og sender endringer til API-et.
 
-Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer og sletter søknader i `data/soknader.db`. API-et bruker den i endepunktene under `/soknader`. Nettsiden bruker dem ikke ennå.
+Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer og sletter søknader i `data/soknader.db`. API-et bruker den i endepunktene under `/soknader`, og «Mine søknader» bruker endepunktene.
 
 ## Valg og avveininger
 | Valg | Hvorfor | Ulempe |
@@ -32,6 +34,10 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | Preferanser i TOML | Lett å lese og skrive, tillater kommentarer og støttes av Python uten ekstra pakker | Må redigeres for hånd |
 | Nettside uten rammeverk | Én liste trenger ikke React eller et byggesteg. Filene serveres som de er | Mer kode for hånd hvis siden vokser. JavaScript-koden har ingen automatiske tester |
 | Nettsiden serveres av API-et | Samme adresse, så CORS trengs ikke, og alt startes med én kommando | Nettside og API må kjøre sammen |
+| Én HTML-fil per side | Ingen ruter i JavaScript, og hver side laster bare sin egen kode | Menyen står i begge filene og må endres to steder |
+| Notater lagres mens du skriver | Ingen knapp å glemme. Siden viser «Lagret» først når API-et har svart. Ved feil blir teksten stående, og nettleseren spør før siden lukkes | Flere kall til API-et, og ingen angreknapp |
+| Én endring om gangen per søknad | Et tregt svar kan ikke overskrive en nyere endring | Åpne faner oppdaterer ikke hverandre. Siste endring vinner |
+| Frister som er ute, står nederst på siden | De haster ikke, så de som kan søkes på, kommer først | Annen rekkefølge enn i `GET /soknader`, der den eldste fristen kommer først |
 | Annonsetekst settes inn med `textContent` | Annonsene er skrevet av andre, og HTML i en tittel skal ikke kunne kjøre kode | Formatering i titler vises som vanlig tekst |
 | Demodata for FINN | Vilkårene tillater ikke automatisk henting | Ingen ekte FINN-jobber |
 

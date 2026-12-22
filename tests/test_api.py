@@ -67,12 +67,20 @@ def test_forsiden_er_nettsiden(klient):
     assert svar.headers["content-type"].startswith("text/html")
 
 
-def test_alle_filene_nettsiden_bruker_finnes(klient):
-    html = klient.get("/").text
+@pytest.mark.parametrize(("side", "skript"), [("/", "app.js"), ("/soknader.html", "soknader.js")])
+def test_alle_filene_nettsiden_bruker_finnes(klient, side, skript):
+    html = klient.get(side).text
     css = klient.get("/stil.css").text
     filer = re.findall(r'(?:src|href)="([^"]+)"', html) + re.findall(r"url\(([^)]+)\)", css)
 
-    assert {"app.js", "stil.css", "brygger.svg", "dm-sans-400.ttf"} <= set(filer)
+    assert {
+        skript,
+        "felles.js",
+        "soknader.html",
+        "stil.css",
+        "brygger.svg",
+        "dm-sans-400.ttf",
+    } <= set(filer)
     for fil in filer:
         assert klient.get(f"/{fil}").status_code == 200, fil
 
