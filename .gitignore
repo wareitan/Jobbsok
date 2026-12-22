@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 preferanser.toml
+preferanser.toml.tmp
 /data/
 .ruff_cache/
 *.egg-info/

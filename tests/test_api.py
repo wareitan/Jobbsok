@@ -263,16 +263,21 @@ senior = -6
     return tmp_path
 
 
+def hent_versjon(klient: TestClient) -> str:
+    return klient.get("/preferanser").json()["versjon"]
+
+
 def test_hent_preferanser(mappe):
     svar = TestClient(api.app).get("/preferanser")
     assert svar.status_code == 200
-    assert svar.json() == PREFERANSER
+    assert svar.json() == PREFERANSER | {"versjon": svar.json()["versjon"]}
 
 
 def test_tomme_preferanser_gir_tomme_felter(mappe):
     (mappe / "preferanser.toml").write_text("", encoding="utf-8")
-    svar = TestClient(api.app).get("/preferanser")
-    assert svar.json() == {"steder": [], "utelukk_ord": [], "min_poeng": None, "poeng": {}}
+    svar = TestClient(api.app).get("/preferanser").json()
+    del svar["versjon"]
+    assert svar == {"steder": [], "utelukk_ord": [], "min_poeng": None, "poeng": {}}
 
 
 def test_nye_preferanser_gir_ny_rangering_uten_omstart(mappe):
@@ -280,11 +285,11 @@ def test_nye_preferanser_gir_ny_rangering_uten_omstart(mappe):
     assert [j["poeng"] for j in klient.get("/jobber").json()] == [4]
 
     nye = PREFERANSER | {"min_poeng": None, "poeng": {"utvikler": 2, "senior": 7}}
-    svar = klient.put("/preferanser", json=nye)
+    svar = klient.put("/preferanser", json=nye | {"versjon": hent_versjon(klient)})
 
     assert svar.status_code == 200
-    assert svar.json() == nye
-    assert klient.get("/preferanser").json() == nye
+    assert svar.json() == nye | {"versjon": hent_versjon(klient)}
+    assert klient.get("/preferanser").json() == svar.json()
     jobber = klient.get("/jobber").json()
     assert [(j["tittel"], j["poeng"]) for j in jobber] == [
         ("Senior utvikler", 9),
@@ -309,12 +314,30 @@ def test_nye_preferanser_gir_ny_rangering_uten_omstart(mappe):
     ],
 )
 def test_ugyldige_preferanser_gir_422_og_lagres_ikke(mappe, endring):
-    svar = TestClient(api.app).put("/preferanser", json=PREFERANSER | endring)
+    klient = TestClient(api.app)
+    data = PREFERANSER | {"versjon": hent_versjon(klient)} | endring
+    svar = klient.put("/preferanser", json=data)
     assert svar.status_code == 422
     assert not (mappe / "preferanser.toml").exists()
 
 
-@pytest.mark.parametrize("felt", PREFERANSER)
+@pytest.mark.parametrize("felt", [*PREFERANSER, "versjon"])
 def test_alle_preferansene_maa_sendes(mappe, felt):
-    data = {navn: verdi for navn, verdi in PREFERANSER.items() if navn != felt}
-    assert TestClient(api.app).put("/preferanser", json=data).status_code == 422
+    klient = TestClient(api.app)
+    data = PREFERANSER | {"versjon": hent_versjon(klient)}
+    del data[felt]
+    assert klient.put("/preferanser", json=data).status_code == 422
+
+
+def test_preferanser_med_gammel_versjon_gir_409_og_lagres_ikke(mappe):
+    klient = TestClient(api.app)
+    gammel = hent_versjon(klient)
+    forste = PREFERANSER | {"steder": ["Bergen"], "versjon": gammel}
+    assert klient.put("/preferanser", json=forste).status_code == 200
+
+    svar = klient.put("/preferanser", json=PREFERANSER | {"min_poeng": 3, "versjon": gammel})
+
+    assert svar.status_code == 409
+    assert svar.json() == {"detail": "Preferansene er endret siden de ble hentet"}
+    lagret = klient.get("/preferanser").json()
+    assert (lagret["steder"], lagret["min_poeng"]) == (["Bergen"], 1)

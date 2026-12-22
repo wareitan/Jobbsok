@@ -1,8 +1,11 @@
+import os
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
-from jobbsok.konfig import lagre_preferanser, les_preferanser
+from jobbsok.konfig import EndretImens, lagre_preferanser, les_med_versjon, les_preferanser
 
 EKSEMPELFIL = Path(__file__).parent.parent / "eksempel-preferanser.toml"
 
@@ -112,3 +115,98 @@ def test_ugyldig_fil_blir_ikke_overskrevet(tmp_path):
         lagre_preferanser(NYE, fil)
 
     assert fil.read_text(encoding="utf-8") == "steder = ["
+
+
+# --- Versjon: en gammel fane skal ikke overskrive noe nyere ---
+
+
+@pytest.fixture
+def fil(tmp_path) -> Path:
+    fil = tmp_path / "preferanser.toml"
+    fil.write_text('steder = ["Oslo"] # hovedstaden\n', encoding="utf-8")
+    return fil
+
+
+def test_lagring_med_gammel_versjon_avvises(fil):
+    _, gammel = les_med_versjon(fil)
+    lagre_preferanser({"steder": ["Bergen"]}, fil, versjon=gammel)
+
+    with pytest.raises(EndretImens):
+        lagre_preferanser({"steder": ["Molde"]}, fil, versjon=gammel)
+
+    assert les_preferanser(fil) == {"steder": ["Bergen"]}
+
+
+def test_endring_i_en_teksteditor_gir_ny_versjon(fil):
+    _, gammel = les_med_versjon(fil)
+    fil.write_text('steder = ["Bodø"]\n', encoding="utf-8")
+
+    with pytest.raises(EndretImens):
+        lagre_preferanser({"steder": ["Molde"]}, fil, versjon=gammel)
+
+    assert les_preferanser(fil) == {"steder": ["Bodø"]}
+
+
+def test_lagring_gir_innholdet_og_versjonen_som_ble_skrevet(fil):
+    _, versjon = les_med_versjon(fil)
+    for sted in ("Bergen", "Molde"):  # versjonen fra den første lagringen gjelder i den neste
+        lagret, versjon = lagre_preferanser({"steder": [sted]}, fil, versjon=versjon)
+        assert lagret == {"steder": [sted]}
+        assert (lagret, versjon) == les_med_versjon(fil)
+
+
+def test_samme_lagring_to_ganger_er_ingen_konflikt(fil):
+    # Som når svaret på den første ble borte på veien, og du trykker «Prøv igjen»
+    _, gammel = les_med_versjon(fil)
+    forste = lagre_preferanser({"steder": ["Bergen"]}, fil, versjon=gammel)
+
+    assert lagre_preferanser({"steder": ["Bergen"]}, fil, versjon=gammel) == forste
+
+
+def test_versjonen_gjelder_ogsa_for_eksempelfilen(tmp_path):
+    fil = tmp_path / "preferanser.toml"
+    _, versjon = les_med_versjon(fil, EKSEMPELFIL)
+
+    lagre_preferanser({"steder": ["Bergen"]}, fil, EKSEMPELFIL, versjon=versjon)
+
+    with pytest.raises(EndretImens):
+        lagre_preferanser({"steder": ["Molde"]}, fil, EKSEMPELFIL, versjon=versjon)
+    assert les_preferanser(fil)["steder"] == ["Bergen"]
+
+
+def test_bare_en_av_to_samtidige_lagringer_gar_gjennom(fil, monkeypatch):
+    # Pausen gir den andre tid til å sjekke versjonen før den første har skrevet
+    bytt = os.replace
+    monkeypatch.setattr(os, "replace", lambda *stier: (time.sleep(0.1), bytt(*stier)))
+    _, versjon = les_med_versjon(fil)
+
+    def lagre(sted: str) -> str | None:
+        try:
+            lagre_preferanser({"steder": [sted]}, fil, versjon=versjon)
+        except EndretImens:
+            return None
+        return sted
+
+    with ThreadPoolExecutor() as trader:
+        lagret = [sted for sted in trader.map(lagre, ["Bergen", "Molde"]) if sted]
+
+    assert len(lagret) == 1
+    assert les_preferanser(fil) == {"steder": lagret}
+
+
+# --- Skrivingen: enten hele den nye filen, eller hele den gamle ---
+
+
+@pytest.mark.parametrize("steg", ["fsync", "replace"])
+def test_feil_under_skriving_lar_den_gamle_filen_sta(fil, monkeypatch, steg):
+    for_ = fil.read_bytes()
+
+    def full_disk(*_):
+        raise OSError("oppdiktet feil: disken er full")
+
+    monkeypatch.setattr(os, steg, full_disk)
+    with pytest.raises(OSError, match="oppdiktet"):
+        lagre_preferanser(NYE, fil)
+
+    assert fil.read_bytes() == for_
+    assert list(fil.parent.iterdir()) == [fil]  # den midlertidige filen er ryddet bort

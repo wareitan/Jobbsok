@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from jobbsok import soknader, tjeneste
-from jobbsok.konfig import lagre_preferanser, les_preferanser
+from jobbsok.konfig import EndretImens, lagre_preferanser, les_med_versjon, les_preferanser
 from jobbsok.modell import Jobb
 from jobbsok.rangering import RangertJobb
 from jobbsok.soknader import DATABASE, Soknad, Status, sjekk_frist
@@ -113,10 +113,14 @@ class PreferanserSvar(BaseModel):
     utelukk_ord: list[str] = []
     min_poeng: int | None = None
     poeng: dict[str, int] = {}
+    versjon: str  # sendes tilbake i PUT, så en gammel fane ikke overskriver noe nyere
 
 
 class NyePreferanser(BaseModel):
-    """Alle feltene må sendes, for PUT erstatter alt. `"min_poeng": null` viser alle jobbene."""
+    """Alle feltene må sendes, for PUT erstatter alt. `"min_poeng": null` viser alle jobbene.
+
+    `versjon` er den du fikk fra GET eller forrige PUT.
+    """
 
     model_config = ConfigDict(
         extra="forbid",
@@ -126,6 +130,7 @@ class NyePreferanser(BaseModel):
                 "utelukk_ord": ["telefonsalg"],
                 "min_poeng": 1,
                 "poeng": {"sommerjobb": 5, "senior": -6},
+                "versjon": "versjonen fra GET /preferanser",
             }
         },
     )
@@ -134,6 +139,7 @@ class NyePreferanser(BaseModel):
     utelukk_ord: list[Ord]
     min_poeng: Poeng | None
     poeng: Annotated[dict[Ord, Poeng], AfterValidator(_sjekk_like)]
+    versjon: str
 
 
 def _api_id(kilde: str, id_: str) -> str:
@@ -154,6 +160,10 @@ def _til_svar(rangert: RangertJobb) -> JobbSvar:
         poeng=rangert.poeng,
         treff=rangert.treff,
     )
+
+
+def _til_preferansesvar(preferanser: dict, versjon: str) -> PreferanserSvar:
+    return PreferanserSvar(**(preferanser | {"versjon": versjon}))
 
 
 def _til_soknadsvar(soknad: Soknad) -> SoknadSvar:
@@ -283,15 +293,23 @@ def slett_soknad(soknad: FunnetSoknad, database: Database) -> None:
 @app.get("/preferanser")
 def hent_preferanser() -> PreferanserSvar:
     """Steder, ord og poeng som bestemmer hvilke jobber du ser."""
-    return PreferanserSvar(**les_preferanser())
+    return _til_preferansesvar(*les_med_versjon())
 
 
-@app.put("/preferanser")
+@app.put(
+    "/preferanser",
+    responses={409: {"description": "Preferansene er endret siden de ble hentet"}},
+)
 def endre_preferanser(nye: NyePreferanser) -> PreferanserSvar:
     """Lagrer i preferanser.toml. Neste kall til /jobber bruker de nye verdiene."""
-    lagre_preferanser(nye.model_dump())
-    # Leses på nytt, så svaret viser det som faktisk ble lagret
-    return hent_preferanser()
+    try:
+        lagret = lagre_preferanser(nye.model_dump(exclude={"versjon"}), versjon=nye.versjon)
+    except EndretImens as feil:
+        raise HTTPException(
+            status_code=409, detail="Preferansene er endret siden de ble hentet"
+        ) from feil
+    # Ikke hentet på nytt: Da kunne svaret hatt versjonen til en annen fane som lagret rett etter
+    return _til_preferansesvar(*lagret)
 
 
 # Må stå sist: "/" fanger opp alt som ikke traff en rute over.

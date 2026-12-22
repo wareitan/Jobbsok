@@ -11,11 +11,13 @@
 8. **Nettside** (`frontend/`): tre sider som deler `felles.js` og `stil.css`.
    - **Jobber** (`index.html`, `app.js`): henter `GET /jobber` og `GET /kilder` én gang. Søk, sortering og kildevalg skjer i nettleseren.
    - **Mine søknader** (`soknader.html`, `soknader.js`): viser lagrede søknader og sender endringer til API-et. Notatet sendes mens du skriver, og fristen når du går ut av feltet.
-   - **Preferanser** (`preferanser.html`, `preferanser.js`): skjema for steder, ord og poeng. Etter hver lagring hentes `GET /jobber` og `GET /kilder` på nytt, så listen ved siden av viser virkningen.
+   - **Preferanser** (`preferanser.html`, `preferanser.js`): skjema for steder, ord og poeng. Etter hver lagring hentes `GET /jobber` og `GET /kilder` på nytt, så listen ved siden av viser virkningen. Skjemaet hentes på nytt når fanen blir aktiv.
 
 Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer og sletter søknader i `data/soknader.db`. API-et bruker den i endepunktene under `/soknader`, og «Mine søknader» bruker endepunktene.
 
 **Preferansene** leses fra `preferanser.toml` ved hvert kall (`konfig.py`), så en endring virker uten omstart. Annonsene hentes ikke på nytt, fordi mellomlageret holder dem slik kildene leverte dem, før filtrering og rangering.
+
+**To faner:** `GET /preferanser` gir en versjon, som er en sjekksum av hele filen. `PUT /preferanser` må sende den tilbake. Er filen endret i mellomtiden, blir svaret 409, og ingenting skrives. Siden slutter da å lagre og sier fra, og det du har skrevet, blir stående til du selv velger å forkaste det.
 
 ## Valg og avveininger
 | Valg | Hvorfor | Ulempe |
@@ -32,7 +34,7 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | Første forekomst beholdes, men kan få fristen fra et duplikat | Id-en endres ikke, så en lagret søknad kjennes igjen. NAV oppgir ikke frist, og uten dette forsvant fristen fra TIHLDE | Er kildene uenige om fristen, vinner den som står først i `kilder` |
 | Poeng ut fra ord i tittelen | Lett å forklare: hver jobb viser hvilke ord som ga poeng | En god jobb med en uvanlig tittel får få poeng |
 | Mellomlager i minnet | Ingen database å sette opp | Tømmes når programmet stopper, så kommandolinjen henter alltid på nytt |
-| Søknader i SQLite | Notater og status finnes bare hos brukeren og må overleve en omstart. `sqlite3` følger med Python og krever ingen server | Databasen ligger bare på én maskin, uten sikkerhetskopi. Nye kolonner må legges inn i gamle databaser for hånd |
+| Søknader i SQLite | Notater og status finnes bare hos brukeren og må overleve en omstart. `sqlite3` følger med Python og krever ingen server | Databasen ligger bare på én maskin, og må sikkerhetskopieres for hånd. Nye kolonner må legges inn i gamle databaser for hånd |
 | Kilde og jobb-id er nøkkelen til en søknad | Samme annonse kan ikke lagres to ganger, og to kilder kan ha lik id | Ligger jobben på to kilder, kan den lagres én gang fra hver |
 | Bare tittel, arbeidsgiver, lenke og frist lagres fra annonsen | Nok til å kjenne igjen jobben når annonsen er borte. Annonsetekst og kontaktpersoner trengs ikke | Resten av annonsen er tapt når den fjernes. Feltene oppdateres ikke hvis annonsen endres |
 | `POST /soknader` tar bare imot id-en til jobben | API-et henter tittel, arbeidsgiver og lenke selv, så ingen kan sende inn egne verdier | Bare jobber som ligger i `/jobber` akkurat nå, kan lagres |
@@ -41,7 +43,11 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | Ingen innlogging | Én bruker på egen maskin trenger det ikke | API-et må bare kjøre lokalt. Alle som når det, kan lese og endre notatene |
 | Preferanser i TOML | Lett å lese og skrive, og tillater kommentarer. Nettsiden, kommandolinjen og en teksteditor bruker samme fil, så det finnes bare én fasit | Python kan bare lese TOML, så lagring krever pakken `tomlkit` |
 | `tomlkit` endrer bare det som er nytt | Kommentarer og innstillinger som ikke er på siden, blir stående | Kommentaren til et ord forsvinner når ordet slettes |
-| `PUT /preferanser` erstatter alt | Skjemaet sendes samlet, og samme kall to ganger gir samme resultat | Er noe halvferdig, venter hele lagringen. Åpne faner kan overskrive hverandre |
+| `PUT /preferanser` erstatter alt | Skjemaet sendes samlet, og samme kall to ganger gir samme resultat | Er noe halvferdig, venter hele lagringen |
+| Versjon i stedet for å låse filen (optimistisk låsing) | Konflikter er sjeldne med én bruker, og en glemt fane kan ikke sperre for de andre | Du må skrive endringen på nytt etter en konflikt. Ingenting slås sammen automatisk |
+| Versjonen er laget av innholdet i filen | Endringer i en teksteditor oppdages også, og ingenting ekstra må lagres | En ny kommentar i filen gir også konflikt. Lagrer en teksteditor akkurat mens API-et skriver, oppdages det ikke |
+| Samme lagring to ganger er ingen konflikt | «Prøv igjen» virker også når lagringen gikk bra, men svaret ble borte | Ett unntak til i regelen |
+| Preferansene skrives til en midlertidig fil som byttes inn | En feil midt i skrivingen ødelegger ikke `preferanser.toml` | Har et annet program låst filen, feiler lagringen på Windows. Da står den gamle, og siden sier fra |
 | Tomme ord og like ord gir 422 | Et tomt utelukket ord finnes i alle titler og ville skjult alle jobbene. «IT» og «it» ville gitt poeng to ganger | Feil skrevet rett i filen blir ikke stoppet |
 | Nettside uten rammeverk | Én liste trenger ikke React eller et byggesteg. Filene serveres som de er | Mer kode for hånd hvis siden vokser. JavaScript-koden testes bare gjennom nettleseren |
 | Nettsiden serveres av API-et | Samme adresse, så CORS trengs ikke, og alt startes med én kommando | Nettside og API må kjøre sammen |
@@ -49,8 +55,8 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | Notater lagres mens du skriver | Ingen knapp å glemme. Siden sier hva som er lagret, og først når API-et har svart. Ved feil blir teksten stående, og nettleseren spør før siden lukkes | Flere kall til API-et, og ingen angreknapp |
 | Fristen lagres når du går ut av feltet | Datofeltet er innom andre gyldige datoer mens du taster. 10.03.2028 blir til 01.01.2028 før det nye året er skrevet | En ny frist er ikke lagret før du går videre. Nettleseren spør før siden lukkes |
 | Fristen har sin egen feilmelding under feltet | Feilen blir stående når et notat lagres, og skjermlesere leser den sammen med feltet | To steder med beskjeder per søknad |
-| Nettlesertester i egen mappe og egen jobb | De finner feil som testene av API-et ikke ser. Vanlig `pytest` er like rask og krever ikke nettleser | Må startes for seg. De dekker «Mine søknader» og beskjedene på Jobber, ikke hele nettsiden |
-| Én endring om gangen per søknad | Et tregt svar kan ikke overskrive en nyere endring | Åpne faner oppdaterer ikke hverandre. Siste endring vinner |
+| Nettlesertester i egen mappe og egen jobb | De finner feil som testene av API-et ikke ser. Vanlig `pytest` er like rask og krever ikke nettleser | Må startes for seg. De dekker «Mine søknader», faner og konflikter på Preferanser og beskjedene på Jobber, ikke hele nettsiden |
+| Én endring om gangen per søknad | Et tregt svar kan ikke overskrive en nyere endring | Åpne faner med søknader oppdaterer ikke hverandre. Siste endring av et felt vinner |
 | Raden flyttes når ny frist er lagret og du har forlatt raden | Den hopper ikke mens du skriver. Bare den ene raden flyttes, og ingen lages på nytt, så fokus, tekst og beskjeder blir stående | Listen kan være feil sortert så lenge du står i raden |
 | Frister som er ute, står nederst på siden | De haster ikke, så de som kan søkes på, kommer først | Annen rekkefølge enn i `GET /soknader`, der den eldste fristen kommer først |
 | Annonsetekst settes inn med `textContent` | Annonsene er skrevet av andre, og HTML i en tittel skal ikke kunne kjøre kode | Formatering i titler vises som vanlig tekst |

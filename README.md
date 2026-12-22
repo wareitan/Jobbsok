@@ -24,7 +24,7 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 - Nettside med søk, sortering og valg av kilde. Virker på mobil og i mørkt tema
 - Kommandolinje og REST-API
 - «Mine søknader»: lagre jobber og følg dem med status, frist og notat, også etter at annonsen er borte. Nærmeste frist står øverst
-- «Preferanser»: endre steder, ord og poeng i nettleseren, og se med en gang hvordan listen blir
+- «Preferanser»: endre steder, ord og poeng i nettleseren, og se med en gang hvordan listen blir. To åpne faner kan ikke overskrive hverandre
 
 **Ikke laget ennå:** filter på stillingsprosent. `maks_stillingsprosent` i eksempelfilen har derfor ingen virkning.
 
@@ -72,12 +72,29 @@ uvicorn jobbsok.api:app
 - `POST /soknader`: lagre en jobb, for eksempel `{"id": "nav-123"}`
 - `PATCH /soknader/{id}`: endre status, notat eller frist
 - `DELETE /soknader/{id}`: slett en søknad
-- `GET /preferanser`: steder, ord og poeng
-- `PUT /preferanser`: erstatt dem. Alle feltene må sendes
+- `GET /preferanser`: steder, ord og poeng, og versjonen av filen
+- `PUT /preferanser`: erstatt dem. Alle feltene må sendes, også versjonen. Er filen endret siden, blir svaret 409
 - `/docs`: interaktiv dokumentasjon
 
 Søknadene ligger i `data/soknader.db` og preferansene i `preferanser.toml`, begge på din egen maskin. API-et har ingen innlogging, så det skal bare kjøre lokalt.
 
+### Sikkerhetskopi
+De to filene er ikke med i Git, og finnes bare hos deg. Stopp API-et med Ctrl+C først, så databasen ikke endres mens den kopieres. Kjør så dette i prosjektmappen:
+```bash
+mkdir ../jobbsok-kopi
+cp data/soknader.db ../jobbsok-kopi/
+cp preferanser.toml ../jobbsok-kopi/
+```
+
+Neste gang trengs ikke `mkdir`, og de nye kopiene erstatter de gamle. Legg gjerne mappen på en annen disk, så du har den hvis maskinen ryker. Notatene dine ligger i databasen, så ikke del den.
+
+For å hente kopien tilbake, stopper du API-et og kopierer filene motsatt vei:
+```bash
+cp ../jobbsok-kopi/soknader.db data/
+cp ../jobbsok-kopi/preferanser.toml .
+```
+
+### Tester
 Kjør testene:
 ```bash
 pytest
@@ -89,7 +106,7 @@ pip install -r requirements-nettleser.txt
 pytest nettlesertester
 ```
 
-De taster i siden som en bruker, med oppdiktede jobber og en midlertidig database. Ingenting hentes fra nettet.
+De taster i siden som en bruker, med oppdiktede jobber og midlertidige filer. Ingenting hentes fra nettet.
 
 ## Teknologi
 Python 3.12, httpx, FastAPI, SQLite, tomlkit, pytest, Playwright, Ruff og GitHub Actions. Nettsiden er vanlig HTML, CSS og JavaScript. Skrifttypen er [DM Sans](src/jobbsok/frontend/dm-sans-lisens.txt).
