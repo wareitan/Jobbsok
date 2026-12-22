@@ -6,3 +6,4 @@ preferanser.toml
 /data/
 .ruff_cache/
 *.egg-info/
+/prosjektkart.html
