@@ -12,17 +12,17 @@ from types import ModuleType
 
 from jobbsok.duplikater import fjern_duplikater
 from jobbsok.filter import filtrer
-from jobbsok.kilder import nav
+from jobbsok.kilder import nav, tihlde
 from jobbsok.modell import Jobb
 from jobbsok.rangering import RangertJobb, ranger
 
 logger = logging.getLogger(__name__)
 
 # Hver kilde er en modul med funksjonen hent() -> list[Jobb].
-# TODO: legg til finn og tihlde når de er ferdige
-KILDER = (nav,)
+# TODO: legg til finn (demodata) når den er ferdig
+KILDER = (nav, tihlde)
 
-LEVETID = 15 * 60  # sekunder
+LEVETID = 15 * 60  # sekunder. En kilde kan ha sin egen LEVETID
 
 
 class Mellomlager:
@@ -45,7 +45,7 @@ class Mellomlager:
             na = self._klokke()
             if kilde.__name__ in self._lagret:
                 tidspunkt, jobber = self._lagret[kilde.__name__]
-                if na - tidspunkt < self._levetid:
+                if na - tidspunkt < getattr(kilde, "LEVETID", self._levetid):
                     return jobber
             jobber = kilde.hent()
             # En tom liste betyr som regel at kilden er nede, så da prøver vi igjen neste gang

@@ -1,0 +1,47 @@
+{
+  "totalCount": 3,
+  "pages": 1,
+  "nextPage": null,
+  "items": [
+    {
+      "id": "aaaa",
+      "title": " Sommerjobb som  utvikler ",
+      "ingress": "Fiktiv annonse",
+      "body": "Denne annonsen er **fiktiv** og finnes bare for testene.",
+      "company": "Eksempel AS",
+      "location": "Trondheim",
+      "deadline": "2027-01-17T22:55:00.000Z",
+      "isContinuouslyHiring": false,
+      "jobType": "summer_job",
+      "email": "jobb@example.com",
+      "link": "https://example.com/sommerjobb",
+      "classStart": "first",
+      "classEnd": "fifth",
+      "createdById": "fiktiv-bruker",
+      "expired": false
+    },
+    {
+      "id": "bbbb",
+      "title": "Deltidsjobb med utgått frist",
+      "company": "Eksempel AS",
+      "location": "Trondheim",
+      "deadline": "2026-12-20T11:00:00.000Z",
+      "jobType": "part_time",
+      "email": null,
+      "link": null,
+      "expired": true
+    },
+    {
+      "id": "cccc",
+      "title": "Studentassistent",
+      "company": "Fiktiv Forening",
+      "location": "Gløshaugen, Dragvoll",
+      "deadline": null,
+      "isContinuouslyHiring": true,
+      "jobType": "part_time",
+      "email": null,
+      "link": null,
+      "expired": false
+    }
+  ]
+}

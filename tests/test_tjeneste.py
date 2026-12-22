@@ -122,6 +122,18 @@ def test_henter_pa_nytt_etter_levetiden_og_fjerner_inaktive(klokke):
     assert kilde.kall == 2
 
 
+def test_kilde_kan_ha_egen_levetid(klokke):
+    kilde = lag_kilde_med_svar([lag_jobb("a", "Utvikler")], [lag_jobb("a", "Tester")])
+    kilde.LEVETID = 2 * LEVETID
+
+    finn_jobber({}, [kilde])
+    klokke.tid = 2 * LEVETID - 1
+    assert ider(finn_jobber({}, [kilde])) == ["a-Utvikler"]
+
+    klokke.tid = 2 * LEVETID
+    assert ider(finn_jobber({}, [kilde])) == ["a-Tester"]
+
+
 @pytest.mark.parametrize("nede", [[], RuntimeError("nede")])
 def test_lagrer_ikke_nar_kilden_er_nede(nede):
     kilde = lag_kilde_med_svar(nede, [lag_jobb("a", "Utvikler")])

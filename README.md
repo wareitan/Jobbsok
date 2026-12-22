@@ -8,11 +8,21 @@ Et lite verktøy som henter studentjobber fra flere norske jobbsider, filtrerer 
 Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og linjeforeningenes jobbsider hver dag. Dette prosjektet samler annonsene på ett sted og sorterer bort det som ikke passer.
 
 ## Funksjoner (planlagt)
-- [ ] Henter annonser fra Finn, NAV og TIHLDE (én modul per kilde)
+- [x] Henter annonser fra NAV og TIHLDE (én modul per kilde)
+- [ ] Demodata for FINN
 - [ ] Fjerner duplikater på tvers av kilder
 - [ ] Filtrerer etter preferanser (sted, omfang, nøkkelord) fra en konfigurasjonsfil
 - [ ] REST-API: `GET /jobber`, `GET /jobber/{id}`
 - [ ] Tester for filtrering og parsing
+
+## Datakilder
+| Kilde | Data | Grunnlag |
+|---|---|---|
+| NAV | Ekte | [Offentlig stillingsfeed](https://navikt.github.io/pam-stilling-feed/) med egne [vilkår](https://arbeidsplassen.nav.no/vilkar-api) |
+| TIHLDE | Ekte | [Åpent API](https://github.com/TIHLDE/Photon/blob/main/apps/api/src/routes/job/list.ts) uten nøkkel. Jeg har ingen egen avtale, så det hentes høyst én gang i timen mens API-et kjører, og bare til lokal bruk |
+| FINN | Ikke hentet | [Brukervilkårene](https://www.finn.no/vilkar/brukervilkar-finn) forbyr automatisk henting uten skriftlig samtykke. Planen er fiktive demodata |
+
+Testene bruker bare fiktive annonser.
 
 ## Arkitektur
 Se [docs/arkitektur.md](docs/arkitektur.md).
