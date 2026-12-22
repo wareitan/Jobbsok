@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 from playwright.sync_api import Page, expect
 
-from jobbsok import tjeneste
+from jobbsok import soknader, tjeneste
 from jobbsok.modell import Jobb
 
 
@@ -74,3 +74,38 @@ def test_nullstill_tar_ogsa_bort_typen(page: Page, ulike_typer):
     page.get_by_role("button", name="Nullstill søket").click()
     expect(page.locator("#liste h2")).to_have_count(3)
     expect(page.get_by_label("Type")).to_have_value("")
+
+
+@pytest.fixture
+def lagret_fra_nav():
+    """Samme jobb som TIHLDE har, lagret mens den lå hos NAV."""
+    for nr in range(5):
+        annen = Jobb("nav", f"annen-{nr}", f"Annen {nr}", "Firma", "", "https://example.com")
+        soknader.lagre(annen)
+    soknader.lagre(
+        Jobb("nav", "a 1", "Sommerjobb 2027", "Eksempel", "Trondheim", "https://example.com")
+    )
+
+
+def test_varsler_nar_jobben_ligner_pa_en_lagret(page: Page, lagret_fra_nav):
+    page.goto("/")
+    page.get_by_role("button", name="Lagre Sommerjobb").click()
+    expect(page.get_by_role("alert")).to_have_text("Du har kanskje lagret denne.")
+    vis = page.get_by_role("link", name="Vis søknad")
+    expect(vis).to_be_focused()  # knappen som hadde fokus, er borte
+    assert soknader.hent("tihlde", "1") is None
+
+    vis.click()
+    tittel = page.get_by_role("link", name="Sommerjobb 2027")
+    expect(tittel).to_be_focused()
+    expect(tittel).to_be_in_viewport()
+
+
+def test_lagre_likevel(page: Page, lagret_fra_nav):
+    page.goto("/")
+    page.get_by_role("button", name="Lagre Sommerjobb").click()
+    page.get_by_role("button", name="Lagre Sommerjobb likevel").click()
+    expect(page.get_by_role("link", name="Sommerjobb er lagret")).to_be_focused()
+    expect(page.get_by_role("alert")).to_have_count(0)
+    assert soknader.hent("tihlde", "1")
+    assert soknader.hent("nav", "a 1")

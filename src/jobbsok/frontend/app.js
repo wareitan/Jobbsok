@@ -8,7 +8,8 @@ const SETT = "jobbsok-sett"; // nøkkelen i localStorage
 const tilstand = { jobber: [], kilder: [], sok: "", sortering: "poeng", kilde: null, type: null, antall: PER_SIDE };
 
 // Hva vi vet om lagringen av hver jobb, ut fra id-en
-const lagring = { lagret: new Set(), underveis: new Set(), feil: new Map() };
+// ligner: id-en til en lagret søknad som trolig er samme jobb
+const lagring = { lagret: new Set(), underveis: new Set(), feil: new Map(), ligner: new Map() };
 
 let nye = new Set(); // id-ene som er nye i dette besøket. Merkene står til neste besøk
 
@@ -124,6 +125,16 @@ function lagLagring(jobb) {
     boks.append(lenke);
     return boks;
   }
+  if (lagring.ligner.has(jobb.id)) {
+    const varsel = lag("p", "beskjed", lag("b", "", "Du har kanskje lagret denne."));
+    varsel.role = "alert";
+    const lenke = lag("a", "", "Vis søknad");
+    lenke.href = `soknader.html#${encodeURIComponent(lagring.ligner.get(jobb.id))}`;
+    const likevel = lagKnapp("Lagre likevel", "stille", () => lagre(jobb, true));
+    likevel.ariaLabel = `Lagre ${jobb.tittel} likevel`;
+    boks.append(varsel, lenke, likevel);
+    return boks;
+  }
   const underveis = lagring.underveis.has(jobb.id);
   const knapp = lagKnapp(underveis ? "Lagrer …" : "Lagre", "stille", () => lagre(jobb));
   knapp.ariaLabel = `${knapp.textContent} ${jobb.tittel}`;
@@ -143,19 +154,23 @@ function visLagring(jobb) {
   const haddeFokus = gammel.contains(document.activeElement);
   const ny = lagLagring(jobb);
   gammel.replaceWith(ny);
-  if (haddeFokus) ny.firstChild.focus();
+  if (haddeFokus) ny.querySelector("a, button").focus();
 }
 
-async function lagre(jobb) {
+/** Ligner jobben på en lagret søknad, spør vi først. Med `likevel` lagres den uansett. */
+async function lagre(jobb, likevel = false) {
   if (lagring.underveis.has(jobb.id)) return;
   lagring.underveis.add(jobb.id);
   lagring.feil.delete(jobb.id);
+  lagring.ligner.delete(jobb.id);
   visLagring(jobb);
   try {
-    await kall("POST", "soknader", { id: jobb.id });
+    await kall("POST", "soknader", { id: jobb.id, likevel });
     lagring.lagret.add(jobb.id);
   } catch (feil) {
-    if (feil.status === 409) {
+    if (feil.detaljer?.ligner_pa) {
+      lagring.ligner.set(jobb.id, feil.detaljer.ligner_pa);
+    } else if (feil.status === 409) {
       lagring.lagret.add(jobb.id); // lagret fra før, for eksempel i en annen fane
     } else {
       console.error(feil);

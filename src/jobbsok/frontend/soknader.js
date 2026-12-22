@@ -356,6 +356,7 @@ function lagRad(soknad) {
   const om = lag("div", "", lagTittel(soknad), lag("p", "hvem", hvem), lagFelt("Notat", notat), beskjed);
   const side = lag("div", "side", lagFelt("Status", status), lag("div", "", lagFelt("Frist", frist), fristfeil, fristknapp), sletting);
   const rad = lag("li", "jobb soknad", hus, om, side);
+  rad.id = soknad.id;
   rader.set(rad, {
     soknad,
     plass: { ...soknad },
@@ -378,6 +379,14 @@ function visAntall() {
 
 // --- Henting ---
 
+/** soknader.html#nav-1 går til søknaden. Nettleseren leter før listen er hentet, så vi gjør det selv. */
+function visValgt() {
+  const rad = el(decodeURIComponent(location.hash.slice(1)));
+  if (!rader.has(rad)) return;
+  rad.scrollIntoView({ block: "center" });
+  rad.querySelector("h2 a").focus({ preventScroll: true });
+}
+
 let hentet = false; // listen er på skjermen
 
 async function hent() {
@@ -388,6 +397,7 @@ async function hent() {
     el("liste").replaceChildren(...soknader.sort(etterFrist).map(lagRad));
     hentet = true;
     visAntall();
+    visValgt();
   } catch (feil) {
     console.error(feil);
     visHentefeil("Fikk ikke hentet søknadene", hent);

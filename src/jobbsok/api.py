@@ -85,12 +85,16 @@ class SoknadSvar(BaseModel):
 
 
 class NySoknad(BaseModel):
-    """Bare id-en sendes inn. Resten henter API-et fra jobben selv."""
+    """Bare id-en trengs. Resten henter API-et fra jobben selv.
+
+    `"likevel": true` lagrer jobben også når den ligner på en du har lagret.
+    """
 
     # forbid: et feilstavet felt gir 422 i stedet for å bli oversett
     model_config = ConfigDict(extra="forbid", json_schema_extra={"example": {"id": "nav-123"}})
 
     id: str
+    likevel: bool = False
 
 
 class SoknadEndring(BaseModel):
@@ -262,11 +266,15 @@ def liste_soknader(database: Database) -> list[SoknadSvar]:
     status_code=201,
     responses={
         404: {"description": "Jobben finnes ikke"},
-        409: {"description": "Jobben er lagret fra før"},
+        409: {"description": "Jobben er lagret fra før, eller ligner på en som er det"},
     },
 )
 def lagre_soknad(ny: NySoknad, jobber: Jobber, database: Database) -> SoknadSvar:
-    """Lagrer en jobb fra /jobber med status «lagret»."""
+    """Lagrer en jobb fra /jobber med status «lagret».
+
+    Ligner den på en søknad fra en annen kilde, blir svaret 409 med id-en til søknaden i
+    `detail.ligner_pa`. Send `likevel` for å lagre begge.
+    """
     svar = hent_jobb(ny.id, jobber)
     jobb = Jobb(
         kilde=svar.kilde,
@@ -277,6 +285,13 @@ def lagre_soknad(ny: NySoknad, jobber: Jobber, database: Database) -> SoknadSvar
         url=svar.url,
         frist=svar.frist,
     )
+    finnes = soknader.hent(jobb.kilde, jobb.id, database) is not None
+    if not finnes and not ny.likevel and (lik := soknader.finn_lignende(jobb, database)):
+        detaljer = {
+            "melding": "Jobben ligner på en du har lagret",
+            "ligner_pa": _api_id(lik.kilde, lik.jobb_id),
+        }
+        raise HTTPException(status_code=409, detail=detaljer)
     if not soknader.lagre(jobb, database):
         raise HTTPException(status_code=409, detail="Jobben er lagret fra før")
     return _til_soknadsvar(finn_soknad(ny.id, database))

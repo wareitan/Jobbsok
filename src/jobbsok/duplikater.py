@@ -50,6 +50,14 @@ def _nokkel(jobb: Jobb) -> tuple[str, ...]:
     return arbeidsgiver, _normaliser_tittel(jobb.tittel), _normaliser_sted(jobb.sted)
 
 
+def ligner(a: Jobb, b: Jobb) -> bool:
+    """Om to jobber trolig er den samme. Har begge årstall i tittelen, må de være like."""
+    ar_a, ar_b = _arstall(a.tittel), _arstall(b.tittel)
+    if ar_a and ar_b and ar_a != ar_b:
+        return False
+    return _nokkel(a) == _nokkel(b)
+
+
 def fjern_duplikater(jobber: list[Jobb]) -> list[Jobb]:
     """Beholder første forekomst av hver jobb, i opprinnelig rekkefølge.
 

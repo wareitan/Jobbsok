@@ -5,7 +5,16 @@ from pathlib import Path
 import pytest
 
 from jobbsok.modell import EndretImens, Jobb
-from jobbsok.soknader import STATUSER, Soknad, endre, hent, hent_alle, lagre, slett
+from jobbsok.soknader import (
+    STATUSER,
+    Soknad,
+    endre,
+    finn_lignende,
+    hent,
+    hent_alle,
+    lagre,
+    slett,
+)
 
 
 @pytest.fixture
@@ -36,6 +45,7 @@ def test_lagret_jobb_kan_hentes(sti):
         frist="2027-01-15",
         status="lagret",
         notat="",
+        sted="Trondheim",
     )
 
 
@@ -183,6 +193,7 @@ def test_bare_avtalte_felter_lagres(sti):
         "frist",
         "status",
         "notat",
+        "sted",
     ]
 
 
@@ -231,3 +242,76 @@ def test_bare_en_av_flere_samtidige_lagringer_vinner(sti):
     with ThreadPoolExecutor() as trader:
         lagret = [n for n in trader.map(forsok, [f"Notat {i}" for i in range(8)]) if n]
     assert lagret == [hent("nav", "1", sti).notat]
+
+
+@pytest.fixture
+def gammel_database(sti) -> Path:
+    """En database fra før stedet ble lagret, med én søknad."""
+    sti.parent.mkdir()
+    kobling = sqlite3.connect(sti)
+    kobling.executescript("""
+        CREATE TABLE soknader (
+            kilde TEXT NOT NULL, jobb_id TEXT NOT NULL, tittel TEXT NOT NULL,
+            arbeidsgiver TEXT NOT NULL, url TEXT NOT NULL, frist TEXT,
+            status TEXT NOT NULL DEFAULT 'lagret', notat TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (kilde, jobb_id)
+        );
+        INSERT INTO soknader VALUES (
+            'nav', '1', 'Sommerstudent', 'Firma', 'https://example.com/1', '2027-01-15',
+            'intervju', 'Intervju mandag'
+        );
+    """)
+    kobling.close()
+    return sti
+
+
+def test_gammel_database_oppgraderes_uten_a_miste_noe(gammel_database):
+    [soknad] = hent_alle(gammel_database)
+    assert (soknad.status, soknad.notat, soknad.frist, soknad.sted) == (
+        "intervju",
+        "Intervju mandag",
+        "2027-01-15",
+        None,
+    )
+    assert endre("nav", "1", notat="Ferdig", sti=gammel_database).notat == "Ferdig"
+    assert lagre(lag_jobb("2"), gammel_database)
+    assert hent("nav", "2", gammel_database).sted == "Trondheim"
+
+
+def test_flere_kall_kan_oppgradere_samtidig(gammel_database):
+    # Nettsiden kan spørre flere ganger idet API-et starter
+    with ThreadPoolExecutor() as trader:
+        svar = list(trader.map(lambda _: len(hent_alle(gammel_database)), range(8)))
+    assert svar == [1] * 8
+
+
+@pytest.mark.parametrize(
+    ("felter", "forventet"),
+    [
+        ({}, True),
+        ({"tittel": "Sommerstudent 2027", "arbeidsgiver": "Firma AS"}, True),
+        ({"sted": "Oslo"}, False),
+        ({"arbeidsgiver": "Annet firma"}, False),
+        ({"tittel": "Sommerstudent i Oslo"}, False),
+    ],
+)
+def test_finner_samme_jobb_fra_en_annen_kilde(sti, felter, forventet):
+    lagre(lag_jobb("1", kilde="nav"), sti)
+    lignende = finn_lignende(lag_jobb("99", kilde="jobbnorge", **felter), sti)
+    assert lignende == (hent("nav", "1", sti) if forventet else None)
+
+
+def test_annet_arstall_er_en_annen_jobb(sti):
+    lagre(lag_jobb(tittel="Sommerstudent 2027"), sti)
+    assert finn_lignende(lag_jobb("2", tittel="Sommerstudent 2028"), sti) is None
+    assert finn_lignende(lag_jobb("2", tittel="Sommerstudent 2027"), sti)
+
+
+def test_soknaden_ligner_ikke_pa_seg_selv(sti):
+    lagre(lag_jobb(), sti)
+    assert finn_lignende(lag_jobb(), sti) is None
+
+
+def test_uten_lagret_sted_avgjor_arbeidsgiver_og_tittel(gammel_database):
+    assert finn_lignende(lag_jobb("2", sted="Oslo"), gammel_database)
+    assert finn_lignende(lag_jobb("2", tittel="Kokk"), gammel_database) is None

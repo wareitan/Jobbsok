@@ -74,6 +74,7 @@ async function kall(metode, sti, data) {
   if (!svar.ok) {
     const feil = new Error(`${metode} ${sti}: API-et svarte ${svar.status}`);
     feil.status = svar.status; // mangler når API-et ikke svarer i det hele tatt
+    feil.detaljer = (await svar.json().catch(() => null))?.detail;
     throw feil;
   }
   return svar.status === 204 ? null : svar.json();

@@ -282,6 +282,31 @@ def test_versjonen_maa_sendes(klient):
     assert klient.patch("/soknader/nav-1", json={"status": "søkt"}).status_code == 422
 
 
+@pytest.fixture
+def flyttet(klient, monkeypatch) -> TestClient:
+    """nav-1 er lagret og borte fra NAV, og samme jobb ligger nå hos Jobbnorge."""
+    klient.post("/soknader", json={"id": "nav-1"})
+    jobb = Jobb("jobbnorge", "7", "Utvikler", "Firma AS", "Trondheim", "https://example.com/7")
+    monkeypatch.setattr(api, "finn_jobber", lambda _: [RangertJobb(jobb, 4, {})])
+    return klient
+
+
+def test_varsler_for_samme_jobb_lagres_fra_en_annen_kilde(flyttet):
+    svar = flyttet.post("/soknader", json={"id": "jobbnorge-7"})
+    assert svar.status_code == 409
+    assert svar.json()["detail"]["ligner_pa"] == "nav-1"
+    assert hent_soknader(flyttet) == [LAGRET]
+
+
+def test_kan_lagres_likevel(flyttet):
+    data = {"id": "jobbnorge-7", "likevel": True}
+    assert flyttet.post("/soknader", json=data).status_code == 201
+    assert {s["id"] for s in hent_soknader(flyttet)} == {"nav-1", "jobbnorge-7"}
+    # Nå er selve jobben lagret, så det er ikke lenger et usikkert treff
+    svar = flyttet.post("/soknader", json={"id": "jobbnorge-7"})
+    assert (svar.status_code, svar.json()["detail"]) == (409, "Jobben er lagret fra før")
+
+
 PREFERANSER = {
     "steder": ["Trondheim"],
     "utelukk_ord": ["servitør"],

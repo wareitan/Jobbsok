@@ -50,9 +50,12 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | Et unntak gjelder bare det ene treffet | «Veileder og teamleder» skal fortsatt få minus | Unntaket må inneholde hele ordet det skal stoppe |
 | `+` og `#` regnes med i korte ord | C++ og C# gir treff, og «C» treffer ikke i dem. Den vanlige ordgrensen `\b` virker ikke etter tegn | «C++20» gir ikke treff på «C++» |
 | Mellomlager i minnet | Ingen database å sette opp | Tømmes når programmet stopper, så kommandolinjen henter alltid på nytt |
-| Søknader i SQLite | Notater og status finnes bare hos brukeren og må overleve en omstart. `sqlite3` følger med Python og krever ingen server | Databasen ligger bare på én maskin, og må sikkerhetskopieres for hånd. Nye kolonner må legges inn i gamle databaser for hånd |
-| Kilde og jobb-id er nøkkelen til en søknad | Samme annonse kan ikke lagres to ganger, og to kilder kan ha lik id | Ligger jobben på to kilder, kan den lagres én gang fra hver |
-| Bare tittel, arbeidsgiver, lenke og frist lagres fra annonsen | Nok til å kjenne igjen jobben når annonsen er borte. Annonsetekst og kontaktpersoner trengs ikke | Resten av annonsen er tapt når den fjernes. Feltene oppdateres ikke hvis annonsen endres |
+| Søknader i SQLite | Notater og status finnes bare hos brukeren og må overleve en omstart. `sqlite3` følger med Python og krever ingen server | Databasen ligger bare på én maskin, og må sikkerhetskopieres for hånd |
+| Kilde og jobb-id er nøkkelen til en søknad | Samme annonse kan ikke lagres to ganger, og to kilder kan ha lik id | Ligger jobben på to kilder, kan den lagres én gang fra hver, men først etter et varsel |
+| Varsel når en jobb ligner på en som er lagret | Forsvinner annonsen fra NAV mens den ligger hos Jobbnorge, får jobben ny id. Samme regel som i duplikatfjerningen brukes, så den er bare skrevet ett sted | Kildene må skrive tittel og arbeidsgiver likt. Ellers kommer det ikke noe varsel |
+| Varselet stopper ikke lagringen, det spør | Treffet er usikkert, så du avgjør selv med «Lagre likevel» | Ett klikk til når to jobber bare ligner |
+| Manglende kolonner legges til når databasen åpnes | Gamle søknader og notater blir med uten at du gjør noe | Søknader fra før stedet ble lagret, sammenlignes bare på arbeidsgiver og tittel. En eldre utgave av programmet kan ikke lese databasen etterpå |
+| Bare tittel, arbeidsgiver, sted, lenke og frist lagres fra annonsen | Nok til å kjenne igjen jobben når annonsen er borte, eller når den dukker opp hos en annen kilde. Annonsetekst og kontaktpersoner trengs ikke | Resten av annonsen er tapt når den fjernes. Feltene oppdateres ikke hvis annonsen endres |
 | `POST /soknader` tar bare imot id-en til jobben | API-et henter tittel, arbeidsgiver og lenke selv, så ingen kan sende inn egne verdier | Bare jobber som ligger i `/jobber` akkurat nå, kan lagres |
 | `PATCH` endrer bare feltene som sendes | En ny status sletter ikke notatet | Fristen fjernes med `null`, mens notatet tømmes med tom tekst |
 | Ukjente felter gir 422 | En skrivefeil blir oppdaget i stedet for oversett | Nettsiden må sende nøyaktig de feltene API-et kjenner |

@@ -14,6 +14,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Literal, get_args
 
+from jobbsok.duplikater import ligner
 from jobbsok.modell import EndretImens, Jobb
 
 DATABASE = Path("data/soknader.db")
@@ -30,6 +31,7 @@ CREATE TABLE IF NOT EXISTS soknader (
     frist        TEXT,
     status       TEXT NOT NULL DEFAULT 'lagret',
     notat        TEXT NOT NULL DEFAULT '',
+    sted         TEXT,
     PRIMARY KEY (kilde, jobb_id)
 )
 """
@@ -45,6 +47,7 @@ class Soknad:
     frist: str | None  # ÅÅÅÅ-MM-DD hvis kjent
     status: str  # en av STATUSER
     notat: str
+    sted: str | None = None  # None i søknader fra før stedet ble lagret
 
     @property
     def versjon(self) -> str:
@@ -61,7 +64,22 @@ def _koble_til(sti: Path) -> Iterator[sqlite3.Connection]:
     with closing(sqlite3.connect(sti)) as kobling, kobling:
         kobling.row_factory = sqlite3.Row
         kobling.execute(_TABELL)
+        _oppgrader(kobling)
         yield kobling
+
+
+def _oppgrader(kobling: sqlite3.Connection) -> None:
+    """Legger til kolonnen som mangler i databaser fra før stedet ble lagret. Radene beholdes."""
+
+    def mangler_sted() -> bool:
+        return "sted" not in [rad["name"] for rad in kobling.execute("PRAGMA table_info(soknader)")]
+
+    if mangler_sted():
+        # Låser og sjekker på nytt, i tilfelle et annet kall la den til akkurat nå
+        kobling.execute("BEGIN IMMEDIATE")
+        if mangler_sted():
+            kobling.execute("ALTER TABLE soknader ADD COLUMN sted TEXT")
+        kobling.commit()
 
 
 def sjekk_frist(frist: str) -> str:
@@ -89,11 +107,11 @@ def lagre(jobb: Jobb, sti: Path = DATABASE) -> bool:
     with _koble_til(sti) as kobling:
         resultat = kobling.execute(
             """
-            INSERT INTO soknader (kilde, jobb_id, tittel, arbeidsgiver, url, frist)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO soknader (kilde, jobb_id, tittel, arbeidsgiver, sted, url, frist)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (kilde, jobb_id) DO NOTHING
             """,
-            (jobb.kilde, jobb.id, jobb.tittel, jobb.arbeidsgiver, jobb.url, jobb.frist),
+            (jobb.kilde, jobb.id, jobb.tittel, jobb.arbeidsgiver, jobb.sted, jobb.url, jobb.frist),
         )
         return resultat.rowcount == 1
 
@@ -103,6 +121,25 @@ def hent_alle(sti: Path = DATABASE) -> list[Soknad]:
     with _koble_til(sti) as kobling:
         rader = kobling.execute("SELECT * FROM soknader ORDER BY frist IS NULL, frist, tittel")
         return [Soknad(**rad) for rad in rader]
+
+
+def finn_lignende(jobb: Jobb, sti: Path = DATABASE) -> Soknad | None:
+    """En annen søknad som trolig gjelder samme jobb, etter samme regel som duplikatene.
+
+    Forsvinner annonsen fra NAV mens den ligger hos Jobbnorge, får jobben en ny id. Id-en er
+    derfor ikke nok til å kjenne den igjen.
+    """
+    for soknad in hent_alle(sti):
+        if (soknad.kilde, soknad.jobb_id) == (jobb.kilde, jobb.id):
+            continue
+        # Er stedet ukjent, avgjør arbeidsgiver og tittel alene
+        sted = jobb.sted if soknad.sted is None else soknad.sted
+        lagret = Jobb(
+            soknad.kilde, soknad.jobb_id, soknad.tittel, soknad.arbeidsgiver, sted, soknad.url
+        )
+        if ligner(jobb, lagret):
+            return soknad
+    return None
 
 
 def hent(kilde: str, jobb_id: str, sti: Path = DATABASE) -> Soknad | None:
