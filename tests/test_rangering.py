@@ -1,7 +1,12 @@
+from pathlib import Path
+
 import pytest
 
+from jobbsok.konfig import les_preferanser
 from jobbsok.modell import Jobb
 from jobbsok.rangering import ranger
+
+EKSEMPELFIL = Path(__file__).parent.parent / "eksempel-preferanser.toml"
 
 
 def lag_jobb(tittel: str) -> Jobb:
@@ -38,6 +43,15 @@ def test_minuspoeng_trekker_ned():
         ("IT", "Rådgiver kapital", False),  # kort ord må stå alene
         ("student", "Seks sommerstudenter", True),  # langt ord kan være del av et ord
         ("UTVIKLER", "Utvikler", True),
+        ("C++", "C++ utvikler", True),
+        ("C++", "Utvikler (C++)", True),
+        ("C++", "Utvikler C++", True),
+        ("c#", "C#-utvikler", True),
+        ("C#", "Utvikler C#/.NET", True),
+        ("C++", "Utvikler C#", False),
+        ("C", "Utvikler C", True),
+        ("C", "Utvikler C++", False),  # C, C++ og C# er tre ulike språk
+        ("C", "Utvikler C#", False),
     ],
 )
 def test_ordtreff(ord_, tittel, treffer):
@@ -54,3 +68,50 @@ def test_uten_treff_og_uten_vekter():
     assert ranger([lag_jobb("Kokk")], {"utvikler": 4})[0].forklaring() == "0 poeng"
     assert ranger([lag_jobb("Kokk")], {})[0].poeng == 0
     assert ranger([], {"utvikler": 4}) == []
+
+
+@pytest.mark.parametrize(
+    ("tittel", "treff"),
+    [
+        ("Veileder", {}),
+        ("Studentveiledere", {"student": 4}),
+        ("VEILEDER", {}),
+        ("Teamleder", {"leder": -6}),
+        ("Veileder og teamleder", {"leder": -6}),  # unntaket gjelder bare det ene treffet
+        ("Leder for veiledere", {"leder": -6}),
+    ],
+)
+def test_null_poeng_er_et_unntak(tittel, treff):
+    vekter = {"student": 4, "leder": -6, "veileder": 0}
+    assert ranger([lag_jobb(tittel)], vekter)[0].treff == treff
+
+
+def test_unntak_gjelder_ogsa_ord_som_gir_pluss():
+    vekter = {"utvikler": 4, "produktutvikler": 0}
+    rangert = ranger([lag_jobb("Produktutvikler"), lag_jobb("Systemutvikler")], vekter)
+    assert [(r.jobb.tittel, r.poeng) for r in rangert] == [
+        ("Systemutvikler", 4),
+        ("Produktutvikler", 0),
+    ]
+
+
+def test_ord_med_poeng_skjuler_ikke_hverandre():
+    # Bare 0 er et unntak. Ellers ville «sommerstudent» tatt poengene fra «student»
+    rangert = ranger([lag_jobb("Sommerstudent")], {"sommerstudent": 5, "student": 4})
+    assert rangert[0].poeng == 9
+
+
+@pytest.mark.parametrize(
+    ("tittel", "poeng"),
+    [
+        ("Uerfaren utvikler", 4),
+        ("Erfaren utvikler", -2),
+        ("Seniorutvikler", -2),
+        ("Seniorrådgiver", -6),
+        ("Studentveileder", 4),
+        ("Avdelingsleder", -6),
+    ],
+)
+def test_eksempelfilen_gir_riktige_poeng(tittel, poeng):
+    vekter = les_preferanser(EKSEMPELFIL)["poeng"]
+    assert ranger([lag_jobb(tittel)], vekter)[0].poeng == poeng

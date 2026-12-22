@@ -185,6 +185,25 @@ def test_prov_igjen_nar_bare_svaret_ble_borte(fane):
     assert lagret()["min_poeng"] == 4
 
 
+# --- Unntak ---
+
+
+def test_null_poeng_er_et_unntak(fane):
+    fane.sett_grense("-100")
+    fane.ord.fill("jobb")  # treffer inne i «Sommerjobb»
+    fane.poeng.fill("-6")
+    fane.page.clock.run_for(LANG_PAUSE)
+    expect(fane.page.locator("#liste .poeng")).to_contain_text("-6")
+
+    fane.page.get_by_role("button", name="Legg til ord", exact=True).click()
+    fane.ord.nth(1).fill("sommerjobb")
+    fane.poeng.nth(1).fill("0")
+    fane.page.clock.run_for(LANG_PAUSE)
+    expect(fane.page.locator("#liste .poeng")).to_have_text("0poeng")
+    expect(fane.page.locator("#liste .treff")).to_have_count(0)  # ingen «+0»
+    assert lagret()["poeng"] == {"jobb": -6, "sommerjobb": 0}
+
+
 # --- Når fanen blir aktiv ---
 
 

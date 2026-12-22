@@ -22,6 +22,20 @@ def test_fjerner_utelukkede_ord():
 
 
 @pytest.mark.parametrize(
+    ("ord_", "tittel", "beholdes"),
+    [
+        ("salg", "Telefonsalg", False),  # langt ord kan være del av et ord
+        ("IT", "Kvalitetsleder", True),  # kort ord må stå alene
+        ("IT", "Vikar til IT-avdelingen", False),
+        ("C#", "Utvikler (C#)", False),
+        ("SERVITØR", "Servitører", False),
+    ],
+)
+def test_utelukkede_ord_treffer_som_i_rangeringen(ord_, tittel, beholdes):
+    assert bool(filtrer([lag_jobb(tittel)], {"utelukk_ord": [ord_]})) is beholdes
+
+
+@pytest.mark.parametrize(
     ("sted", "beholdes"),
     [
         ("Trondheim", True),

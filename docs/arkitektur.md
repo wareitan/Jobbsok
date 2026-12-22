@@ -3,9 +3,9 @@
 ## Flyt
 1. **Kilder** (`src/jobbsok/kilder/`): hver kilde har en `hent()`-funksjon som returnerer en liste med `Jobb`. En tom liste betyr at kilden ikke har annonser. Er den nede, kastes en feil. `kilder` i `preferanser.toml` bestemmer hvilke som brukes.
 2. **Modell** (`modell.py`): felles dataklasse `Jobb`, så resten av koden ikke bryr seg om hvor annonsen kom fra.
-3. **Filter** (`filter.py`): beholder jobbene som passer preferansene.
+3. **Filter** (`filter.py`): beholder jobbene som passer preferansene. `ordtreff.py` avgjør om et ord finnes i tittelen, både her og i rangeringen.
 4. **Duplikater** (`duplikater.py`): lik arbeidsgiver, tittel og sted = samme jobb. Mangler den første frist, hentes fristen fra duplikatet.
-5. **Rangering** (`rangering.py`): gir poeng for ord i tittelen og forklarer poengsummen.
+5. **Rangering** (`rangering.py`): gir poeng for ord i tittelen og forklarer poengsummen. Ord med 0 poeng er unntak.
 6. **Tjeneste** (`tjeneste.py`): kjører hele flyten. Brukes av både kommandolinjen og API-et.
 7. **API** (`api.py`): FastAPI-app som serverer de rangerte jobbene og nettsiden.
 8. **Nettside** (`frontend/`): tre sider som deler `felles.js` og `stil.css`.
@@ -33,6 +33,10 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | Filteret kjører før duplikatfjerningen | Ellers kan «Oslo» fortrenge «Oslo, Trondheim» og så bli filtrert bort, slik at jobben forsvinner | Rekkefølgen er viktig, og en test passer på den |
 | Første forekomst beholdes, men kan få fristen fra et duplikat | Id-en endres ikke, så en lagret søknad kjennes igjen. NAV oppgir ikke frist, og uten dette forsvant fristen fra TIHLDE | Er kildene uenige om fristen, vinner den som står først i `kilder` |
 | Poeng ut fra ord i tittelen | Lett å forklare: hver jobb viser hvilke ord som ga poeng | En god jobb med en uvanlig tittel får få poeng |
+| Ord på tre bokstaver eller færre må stå alene, lengre ord kan være del av et ord | «IT» skal ikke treffe «kvalitet», men «senior» må treffe «seniorrådgiver». I 4187 NAV-annonser (desember 2026) ville «IT» som del av ord skjult 355 jobber. Som helt ord skjuler det 24 | «kok» skjuler ikke lenger «kokk», så da må hele ordet skrives |
+| 0 poeng er et unntak | «Veileder» fikk minus for «leder» i 55 av de samme annonsene. Med `veileder = 0` ble alle rettet, og ingen andre fikk nye poeng. Skjemaet og API-et trengte ingen nye felter | At 0 har en egen betydning, må forklares. Hvert unntak må skrives inn |
+| Et unntak gjelder bare det ene treffet | «Veileder og teamleder» skal fortsatt få minus | Unntaket må inneholde hele ordet det skal stoppe |
+| `+` og `#` regnes med i korte ord | C++ og C# gir treff, og «C» treffer ikke i dem. Den vanlige ordgrensen `\b` virker ikke etter tegn | «C++20» gir ikke treff på «C++» |
 | Mellomlager i minnet | Ingen database å sette opp | Tømmes når programmet stopper, så kommandolinjen henter alltid på nytt |
 | Søknader i SQLite | Notater og status finnes bare hos brukeren og må overleve en omstart. `sqlite3` følger med Python og krever ingen server | Databasen ligger bare på én maskin, og må sikkerhetskopieres for hånd. Nye kolonner må legges inn i gamle databaser for hånd |
 | Kilde og jobb-id er nøkkelen til en søknad | Samme annonse kan ikke lagres to ganger, og to kilder kan ha lik id | Ligger jobben på to kilder, kan den lagres én gang fra hver |

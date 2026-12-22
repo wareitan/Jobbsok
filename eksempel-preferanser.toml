@@ -6,9 +6,9 @@ kilder = ["nav", "tihlde"]
 
 # Noen kilder skriver campus i stedet for by, så ta med begge deler
 steder = ["Trondheim", "Gløshaugen", "Dragvoll", "Digitalt"]
-maks_stillingsprosent = 40
 
-# Jobber med disse ordene i tittelen fjernes
+# Jobber med disse ordene i tittelen fjernes. Ord på tre bokstaver eller færre må stå alene,
+# lengre ord kan være del av et ord: "salg" fjerner også "telefonsalg".
 utelukk_ord = ["servitør", "telefonsalg", "sykepleier"]
 
 # Vis bare jobber med minst så mange poeng. Fjern linjen for å se alle.
@@ -16,6 +16,7 @@ min_poeng = 1
 
 # Poeng for ord i tittelen. Høyest sum vises øverst, og minus trekker ned.
 # Ord på tre bokstaver eller færre må stå alene, lengre ord kan være del av et ord.
+# 0 er et unntak: "veileder = 0" gjør at "leder" ikke trekker ned for «Veileder».
 [poeng]
 sommerjobb = 5
 sommerstudent = 5
@@ -26,5 +27,7 @@ utvikler = 4
 deltid = 2
 senior = -6
 erfaren = -6
+uerfaren = 0
 leder = -6
+veileder = 0
 phd = -6

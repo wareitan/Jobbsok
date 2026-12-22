@@ -31,7 +31,7 @@
     <form id="skjema" autocomplete="off" hidden>
       <section>
         <h2 id="poeng-tittel">Ord som gir poeng</h2>
-        <p id="poeng-hjelp">Gjelder ord i tittelen. Minus trekker ned. Ord på tre bokstaver eller færre må stå alene, lengre ord kan være del av et ord.</p>
+        <p id="poeng-hjelp">Gjelder ord i tittelen. Minus trekker ned. Ord på tre bokstaver eller færre må stå alene, lengre ord kan være del av et ord. 0 er et unntak: «veileder» med 0 poeng gjør at «leder» ikke trekker ned for «Veileder».</p>
         <ul id="poeng" aria-labelledby="poeng-tittel"></ul>
         <button id="nytt-ord" class="stille" type="button">Legg til ord</button>
       </section>
@@ -51,7 +51,7 @@
       </section>
       <section>
         <h2><label for="nytt-utelukk_ord">Ord som skjuler jobben</label></h2>
-        <p id="utelukk-hjelp">Treffer også deler av ord: «salg» skjuler «telefonsalg».</p>
+        <p id="utelukk-hjelp">Ord på tre bokstaver eller færre må stå alene, lengre ord kan være del av et ord: «salg» skjuler «telefonsalg».</p>
         <ul id="utelukk_ord" class="brikker"></ul>
         <div class="ny">
           <input id="nytt-utelukk_ord" type="text" placeholder="For eksempel servitør" aria-describedby="utelukk-hjelp">

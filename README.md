@@ -18,15 +18,13 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 - Demokilde for FINN med oppdiktede annonser
 - Slår sammen duplikater på tvers av kilder, og beholder fristen hvis bare én av dem har den
 - Filtrerer på sted og ord i tittelen
-- Rangerer jobbene og forklarer poengsummen
+- Rangerer jobbene og forklarer poengsummen. Et ord med 0 poeng er et unntak: `veileder = 0` gjør at `leder` ikke trekker ned for «Veileder»
 - Mellomlagrer annonsene, så ikke hvert API-kall går på nettet
 - Sier fra på nettsiden når en kilde ikke svarer eller listen er ufullstendig
 - Nettside med søk, sortering og valg av kilde. Virker på mobil og i mørkt tema
 - Kommandolinje og REST-API
 - «Mine søknader»: lagre jobber og følg dem med status, frist og notat, også etter at annonsen er borte. Nærmeste frist står øverst
 - «Preferanser»: endre steder, ord og poeng i nettleseren, og se med en gang hvordan listen blir. To åpne faner kan ikke overskrive hverandre
-
-**Ikke laget ennå:** filter på stillingsprosent. `maks_stillingsprosent` i eksempelfilen har derfor ingen virkning.
 
 ## Datakilder
 | Kilde | Data | Grunnlag |

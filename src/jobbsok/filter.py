@@ -1,3 +1,4 @@
+from jobbsok import ordtreff
 from jobbsok.modell import Jobb
 
 
@@ -9,7 +10,7 @@ def _steder(sted: str) -> set[str]:
 def filtrer(jobber: list[Jobb], preferanser: dict) -> list[Jobb]:
     """Beholder jobbene som passer preferansene (sted, utelukk_ord osv.)."""
     steder = {s.lower() for s in preferanser.get("steder", [])}
-    utelukk_ord = [o.lower() for o in preferanser.get("utelukk_ord", [])]
+    utelukk_ord = preferanser.get("utelukk_ord", [])
 
     resultat = []
     for jobb in jobber:
@@ -17,8 +18,7 @@ def filtrer(jobber: list[Jobb], preferanser: dict) -> list[Jobb]:
         if steder and steder.isdisjoint(_steder(jobb.sted)):
             continue
         # Hopp over jobber med et utelukket ord i tittelen
-        tittel = jobb.tittel.lower()
-        if any(ord in tittel for ord in utelukk_ord):
+        if any(ordtreff.finn(ord_, jobb.tittel) for ord_ in utelukk_ord):
             continue
         resultat.append(jobb)
     return resultat

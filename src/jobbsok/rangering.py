@@ -1,12 +1,9 @@
 """Gir jobber poeng ut fra ord i tittelen, og sorterer de beste øverst."""
 
-import re
 from dataclasses import dataclass
 
+from jobbsok import ordtreff
 from jobbsok.modell import Jobb
-
-# Så korte ord må stå alene. Ellers ville "it" gitt treff i "kapital".
-MAKS_KORT_ORD = 3
 
 
 @dataclass
@@ -23,19 +20,31 @@ class RangertJobb:
         return f"{self.poeng} poeng: {deler}"
 
 
-def _finnes(ord_: str, tittel: str) -> bool:
-    """Korte ord må være hele ord. Lange ord kan være del av et ord ("sommerstudenter")."""
-    ord_, tittel = ord_.casefold(), tittel.casefold()
-    if len(ord_) <= MAKS_KORT_ORD:
-        return re.search(rf"\b{re.escape(ord_)}\b", tittel) is not None
-    return ord_ in tittel
+def _finn_treff(tittel: str, vekter: dict[str, int]) -> dict[str, int]:
+    """Ordene som gir poeng. Et treff inne i et unntak, altså et ord med 0 poeng, teller ikke."""
+    unntak = [
+        spenn for ord_, vekt in vekter.items() if not vekt for spenn in ordtreff.finn(ord_, tittel)
+    ]
+
+    def teller(start: int, slutt: int) -> bool:
+        return not any(fra <= start and slutt <= til for fra, til in unntak)
+
+    return {
+        ord_: vekt
+        for ord_, vekt in vekter.items()
+        if vekt and any(teller(*spenn) for spenn in ordtreff.finn(ord_, tittel))
+    }
 
 
 def ranger(jobber: list[Jobb], vekter: dict[str, int]) -> list[RangertJobb]:
-    """Høyest poengsum først. Ved lik poengsum beholdes den opprinnelige rekkefølgen."""
+    """Høyest poengsum først. Ved lik poengsum beholdes den opprinnelige rekkefølgen.
+
+    Ord med 0 poeng er unntak: `{"leder": -6, "veileder": 0}` gir minus til «Teamleder»,
+    men ikke til «Veileder».
+    """
     rangert = []
     for jobb in jobber:
-        treff = {ord_: vekt for ord_, vekt in vekter.items() if _finnes(ord_, jobb.tittel)}
+        treff = _finn_treff(jobb.tittel, vekter)
         rangert.append(RangertJobb(jobb, sum(treff.values()), treff))
     # sorted() er stabil, også med reverse=True
     return sorted(rangert, key=lambda r: r.poeng, reverse=True)
