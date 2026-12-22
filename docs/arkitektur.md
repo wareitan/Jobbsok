@@ -10,4 +10,13 @@
 7. **API** (`api.py`): FastAPI-app som serverer de rangerte jobbene.
 
 ## Valg og avveininger
-<!-- F.eks.: hvorfor én modul per kilde, hvorfor TOML, hvordan du håndterer at en kilde er nede. -->
+| Valg | Hvorfor | Ulempe |
+|---|---|---|
+| Én modul per kilde | Kildene har ulike formater og regler. En ny kilde krever bare en modul med `hent()` og en linje i `KILDER` | Litt lik kode i `nav.py` og `tihlde.py` |
+| En kilde som feiler, stopper ikke resten | Noen jobber er bedre enn ingen | Listen kan være ufullstendig. Det vises bare i loggen |
+| Duplikat krever lik arbeidsgiver, tittel og sted | Bedre med et duplikat for mye enn å miste en ekte jobb | Små skrivefeil gir duplikater. «Oslo, Trondheim» sammenlignes som «Oslo», fordi bare første sted brukes |
+| Første forekomst beholdes | Enkelt og forutsigbart. Rekkefølgen i `kilder` avgjør hvem som vinner | Annonsen med mest informasjon er ikke alltid den som beholdes |
+| Poeng ut fra ord i tittelen | Lett å forklare: hver jobb viser hvilke ord som ga poeng | En god jobb med en uvanlig tittel får få poeng |
+| Mellomlager i minnet | Ingen database å sette opp | Tømmes når programmet stopper, så kommandolinjen henter alltid på nytt |
+| Preferanser i TOML | Lett å lese og skrive, tillater kommentarer og støttes av Python uten ekstra pakker | Må redigeres for hånd |
+| Demodata for FINN | Vilkårene tillater ikke automatisk henting | Ingen ekte FINN-jobber |
