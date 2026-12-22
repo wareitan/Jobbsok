@@ -27,6 +27,7 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | Én modul per kilde | Kildene har ulike formater og regler. En ny kilde krever bare en modul med `hent()` og en linje i `KILDER` | Litt lik kode i `nav.py`, `tihlde.py` og `jobbnorge.py` |
 | En kilde som feiler, stopper ikke resten | Noen jobber er bedre enn ingen | Listen kan være ufullstendig. Nettsiden sier fra, mens kommandolinjen bare logger det |
 | Feil mellomlagres også: 2 minutter for NAV, 1 time for TIHLDE og Jobbnorge | En kilde som er nede, kalles ikke på nytt ved hvert kall, og TIHLDE hentes aldri oftere enn vi har lovet | Et kort nettbrudd kan skjule TIHLDE og Jobbnorge i en time. En omstart nullstiller ventetiden |
+| NAV hentes for de siste 14 dagene | Med 7 dager forsvant aktive sommerjobber fra listen etter en uke. 14 dager ga 7169 aktive annonser mot 4289, og tok under ett sekund lenger (desember 2026) | Aktive annonser som ikke er endret på 14 dager, mangler fortsatt |
 | Jobbnorge hentes for hele landet i ett kall | `hent()` slipper å kjenne preferansene, så et nytt sted virker uten ny henting | Svaret er på rundt 2 MB, og det meste filtreres bort |
 | Nye kilder står sist i `kilder` | Den første beholdes ved duplikater, så lagrede søknader kjennes igjen | En jobb som finnes hos både NAV og Jobbnorge, lenker til NAV |
 | Gamle annonser vises ikke når en ny henting feiler | De kan være inaktive, og NAV krever at slike fjernes | Jobbene fra kilden er borte til den svarer igjen |

@@ -37,7 +37,7 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 ## Datakilder
 | Kilde | Data | Grunnlag |
 |---|---|---|
-| NAV | Ekte | [Offentlig stillingsfeed](https://navikt.github.io/pam-stilling-feed/) med egne [vilkår](https://arbeidsplassen.nav.no/vilkar-api). Bare annonser som er lagt ut eller endret de siste 7 dagene, kommer med |
+| NAV | Ekte | [Offentlig stillingsfeed](https://navikt.github.io/pam-stilling-feed/) med egne [vilkår](https://arbeidsplassen.nav.no/vilkar-api). Bare annonser som er lagt ut eller endret de siste 14 dagene, kommer med |
 | TIHLDE | Ekte | [Åpent API](https://github.com/TIHLDE/Photon/blob/main/apps/api/src/routes/job/list.ts) uten nøkkel. Jeg har ingen egen avtale, så det hentes høyst én gang i timen mens API-et kjører, også etter en feil, og bare til lokal bruk |
 | Jobbnorge | Ekte | [Åpent API](https://publicapi.jobbnorge.no/swagger/index.html) uten nøkkel, kalt «Jobbnorge Public API». Jeg har ikke funnet egne vilkår for det, så det hentes like sjelden som TIHLDE, og bare til lokal bruk |
 | FINN | **Demo** (av som standard) | [Brukervilkårene](https://www.finn.no/vilkar/brukervilkar-finn) forbyr automatisk henting uten skriftlig samtykke. Kilden `finn-demo` er fire oppdiktede annonser |

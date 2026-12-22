@@ -25,6 +25,10 @@ BASE_URL = "https://pam-stilling-feed.nav.no"
 TOKEN_URL = f"{BASE_URL}/api/publicToken"
 ANNONSE_URL = "https://arbeidsplassen.nav.no/stillinger/stilling/{uuid}"
 TIMEOUT = 30.0
+# Eldre annonser kommer ikke med, selv om de er aktive. 14 dager var 31 sider i desember 2026,
+# så MAKS_SIDER gir god plass i travlere perioder
+DAGER = 14
+MAKS_SIDER = 100
 
 
 def _rydd(tekst: str | None) -> str:
@@ -65,7 +69,7 @@ def _hent_token(klient: httpx.Client) -> str:
     return treff.group(0)
 
 
-def hent(dager: int = 7, maks_sider: int = 50) -> list[Jobb]:
+def hent(dager: int = DAGER, maks_sider: int = MAKS_SIDER) -> list[Jobb]:
     """Henter endringer fra de siste `dager` dagene, maks `maks_sider` sider à 1000.
 
     Feeden starter med de eldste endringene. Stopper vi for tidlig, mangler derfor

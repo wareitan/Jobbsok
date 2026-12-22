@@ -1,4 +1,6 @@
 import json
+from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import httpx
@@ -98,6 +100,27 @@ def falsk_nav(monkeypatch):
 def test_henter_alle_sider(falsk_nav, caplog):
     assert [j.id for j in nav.hent()] == ["1", "2", "3"]
     assert "stoppet etter" not in caplog.text
+
+
+def test_henter_endringer_fra_de_siste_14_dagene(monkeypatch):
+    # Med 7 dager forsvant annonser som fortsatt var aktive
+    ekte_klient = httpx.Client
+    fra = []
+
+    def svar(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/publicToken":
+            return httpx.Response(200, text="eyJabc.def.ghi")
+        fra.append(parsedate_to_datetime(request.headers["If-Modified-Since"]))
+        return httpx.Response(200, json={"items": [], "next_id": None})
+
+    monkeypatch.setattr(
+        nav.httpx,
+        "Client",
+        lambda **kwargs: ekte_klient(transport=httpx.MockTransport(svar), **kwargs),
+    )
+    nav.hent()
+    alder = datetime.now(UTC) - fra[0]
+    assert timedelta(days=14) <= alder < timedelta(days=14, minutes=1)
 
 
 def test_advarer_nar_sidegrensen_nas(falsk_nav, caplog):
