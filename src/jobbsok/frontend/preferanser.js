@@ -146,29 +146,26 @@ async function lagre() {
 
 // --- Listen ---
 
-/** Viser de øverste jobbene med preferansene som er lagret. Gir antallet, hvis kallet lyktes. */
+/** Viser de øverste jobbene med preferansene som er lagret. Gir antallet, hvis det er kjent. */
 async function visListe() {
   const nummer = ++sisteHenting;
-  let jobber;
+  let jobber, kilder;
   try {
-    jobber = await kall("GET", "jobber");
+    [jobber, kilder] = await Promise.all([kall("GET", "jobber"), hentKilder()]);
   } catch (feil) {
     if (nummer !== sisteHenting) return;
     console.error(feil);
     tomListe();
+    visKildevarsel([]);
     visMelding("Fikk ikke hentet jobbene", "Sjekk at API-et kjører, og se etter feil i terminalen.", "Prøv igjen", visListe);
     return;
   }
   if (nummer !== sisteHenting) return; // et nyere kall er på vei
+  visKildevarsel(kilder);
   if (!jobber.length) {
     tomListe();
-    visMelding(
-      "Ingen jobber passer",
-      "Prøv flere steder, færre ord som skjuler jobber, eller en lavere poengsum. Feil hos kildene står i terminalen.",
-      "Hent på nytt",
-      visListe,
-    );
-    return 0;
+    visMelding(...forklarTomListe(kilder), "Hent på nytt", visListe);
+    return alleFeilet(kilder) ? undefined : 0; // uten kilder vet vi ikke hvor mange som passer
   }
   el("melding").hidden = true;
   el("antall").textContent = `${antallJobber(jobber.length)} passer`;

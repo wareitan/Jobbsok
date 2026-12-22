@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from jobbsok import api
 from jobbsok.modell import Jobb
 from jobbsok.rangering import RangertJobb
+from jobbsok.tjeneste import Kildestatus
 
 
 def lag_rangert(id_: str, tittel: str, poeng: int) -> RangertJobb:
@@ -59,6 +60,18 @@ def test_ingen_jobber_gir_tom_liste(klient):
         api.app.dependency_overrides.clear()
     assert svar.status_code == 200
     assert svar.json() == []
+
+
+def test_status_for_kildene(klient, monkeypatch):
+    status = [Kildestatus("nav", "feil", 0, 90.2), Kildestatus("tihlde", "ok", 12, 3000)]
+    monkeypatch.setattr(api, "kildestatus", lambda _: status)
+    svar = klient.get("/kilder")
+    assert svar.status_code == 200
+    # Sekundene rundes opp, så ingen prøver igjen for tidlig
+    assert svar.json() == [
+        {"navn": "nav", "status": "feil", "antall": 0, "neste_forsok_om": 91},
+        {"navn": "tihlde", "status": "ok", "antall": 12, "neste_forsok_om": 3000},
+    ]
 
 
 def test_forsiden_er_nettsiden(klient):

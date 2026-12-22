@@ -4,7 +4,7 @@
 const PER_SIDE = 50;
 
 // Alt som bestemmer hva siden viser. Endres noe her, kalles vis()
-const tilstand = { jobber: [], sok: "", sortering: "poeng", kilde: null, antall: PER_SIDE };
+const tilstand = { jobber: [], kilder: [], sok: "", sortering: "poeng", kilde: null, antall: PER_SIDE };
 
 // Hva vi vet om lagringen av hver jobb, ut fra id-en
 const lagring = { lagret: new Set(), underveis: new Set(), feil: new Map() };
@@ -159,6 +159,7 @@ function nullstill() {
 function visLasting() {
   visOverskrift("Henter jobber …", "Første gang kan det ta noen sekunder.");
   el("antall").textContent = "";
+  el("kildevarsel").textContent = "";
   el("kontroller").inert = true;
   visLasterader();
 }
@@ -173,10 +174,15 @@ async function hentLagrede() {
   }
 }
 
+/** API-et henter hver kilde bare én gang, selv om /jobber og /kilder kalles samtidig. */
+async function hentAlt() {
+  [tilstand.jobber, tilstand.kilder] = await Promise.all([kall("GET", "jobber"), hentKilder(), hentLagrede()]);
+}
+
 async function hent() {
   visLasting();
   try {
-    [tilstand.jobber] = await Promise.all([kall("GET", "jobber"), hentLagrede()]);
+    await hentAlt();
   } catch (feil) {
     console.error(feil);
     visHentefeil("Fikk ikke hentet jobbene", hent);
@@ -186,17 +192,13 @@ async function hent() {
 }
 
 function visJobber() {
+  visKildevarsel(tilstand.kilder);
   if (!tilstand.jobber.length) {
     el("liste").replaceChildren();
     el("antall").textContent = "";
     el("kontroller").inert = true;
-    visOverskrift("Ingen jobber akkurat nå");
-    visMelding(
-      "Listen er tom",
-      "Enten passer ingen annonser med preferansene dine, eller så svarer ikke kildene. Feil hos kildene står i terminalen.",
-      "Hent på nytt",
-      hent,
-    );
+    visOverskrift(alleFeilet(tilstand.kilder) ? "Fikk ikke hentet jobbene" : "Ingen jobber akkurat nå");
+    visMelding(...forklarTomListe(tilstand.kilder), "Hent på nytt", hent);
     return;
   }
 
@@ -222,10 +224,11 @@ window.addEventListener("pageshow", async (hendelse) => {
   if (!hendelse.persisted) return;
   const for_ = JSON.stringify(tilstand.jobber);
   try {
-    [tilstand.jobber] = await Promise.all([kall("GET", "jobber"), hentLagrede()]);
+    await hentAlt();
   } catch (feil) {
     console.error(feil); // den gamle listen blir stående
   }
+  visKildevarsel(tilstand.kilder);
   if (JSON.stringify(tilstand.jobber) === for_) tilstand.jobber.forEach(visLagring);
   else visJobber();
 });

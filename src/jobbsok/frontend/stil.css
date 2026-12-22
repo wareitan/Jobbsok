@@ -74,6 +74,7 @@ button { padding: 0 1rem; border: 0; background: var(--rod); color: #fff; font-w
 /* Jobbene */
 main { padding-block: 1.25rem 3rem; min-height: 45vh; }
 #antall { color: var(--dempet); }
+#kildevarsel:not(:empty) { margin-bottom: 1rem; padding: .75rem 1rem; border-radius: 6px; background: var(--flate); box-shadow: inset 0 0 0 1px var(--oker); }
 .jobb {
   display: grid;
   grid-template-columns: 3.5rem minmax(0, 1fr) 10.5rem;
@@ -164,6 +165,7 @@ textarea { display: block; min-height: 5.5rem; padding-block: .5rem; line-height
   background: var(--bunn);
 }
 #beskjed:empty { visibility: hidden; }
+.preferanser #kildevarsel:not(:empty) { margin-block: .75rem 0; }
 .preferanser .jobb { grid-template-columns: 3.5rem minmax(0, 1fr); }
 .preferanser .jobb h2 { font-size: 1.0625rem; }
 .preferanser .jobb h2 a:hover { text-decoration: underline; text-underline-offset: 3px; }

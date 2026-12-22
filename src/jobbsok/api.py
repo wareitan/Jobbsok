@@ -1,5 +1,6 @@
 """REST-API og nettside. Start med: uvicorn jobbsok.api:app --reload"""
 
+import math
 from pathlib import Path
 from typing import Annotated
 
@@ -7,12 +8,12 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
-from jobbsok import soknader
+from jobbsok import soknader, tjeneste
 from jobbsok.konfig import lagre_preferanser, les_preferanser
 from jobbsok.modell import Jobb
 from jobbsok.rangering import RangertJobb
 from jobbsok.soknader import DATABASE, Soknad, Status, sjekk_frist
-from jobbsok.tjeneste import finn_jobber
+from jobbsok.tjeneste import finn_jobber, kildestatus
 
 FRONTEND = Path(__file__).parent / "frontend"
 
@@ -53,6 +54,18 @@ class JobbSvar(BaseModel):
     frist: str | None
     poeng: int
     treff: dict[str, int]
+
+
+class KildeSvar(BaseModel):
+    """Hvordan siste henting fra en kilde gikk.
+
+    `ok` med `antall` 0 betyr at kilden svarte, men ikke har noen aktive annonser.
+    """
+
+    navn: str
+    status: tjeneste.Status
+    antall: int  # annonser fra kilden, før preferansene er brukt
+    neste_forsok_om: int  # sekunder til kilden kan hentes på nytt
 
 
 class SoknadSvar(BaseModel):
@@ -197,6 +210,20 @@ def hent_jobb(jobb_id: str, jobber: Jobber) -> JobbSvar:
         if jobb.id == jobb_id:
             return jobb
     raise HTTPException(status_code=404, detail="Fant ikke jobben")
+
+
+@app.get("/kilder")
+def liste_kilder() -> list[KildeSvar]:
+    """Status for kildene i preferansene. Viser om /jobber mangler annonser fra noen av dem."""
+    return [
+        KildeSvar(
+            navn=kilde.navn,
+            status=kilde.status,
+            antall=kilde.antall,
+            neste_forsok_om=math.ceil(kilde.neste_forsok_om),
+        )
+        for kilde in kildestatus(les_preferanser())
+    ]
 
 
 @app.get("/soknader")

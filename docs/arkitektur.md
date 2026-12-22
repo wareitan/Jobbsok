@@ -1,7 +1,7 @@
 # Arkitektur
 
 ## Flyt
-1. **Kilder** (`src/jobbsok/kilder/`): hver kilde har en `hent()`-funksjon som returnerer en liste med `Jobb`. `kilder` i `preferanser.toml` bestemmer hvilke som brukes.
+1. **Kilder** (`src/jobbsok/kilder/`): hver kilde har en `hent()`-funksjon som returnerer en liste med `Jobb`. En tom liste betyr at kilden ikke har annonser. Er den nede, kastes en feil. `kilder` i `preferanser.toml` bestemmer hvilke som brukes.
 2. **Modell** (`modell.py`): felles dataklasse `Jobb`, så resten av koden ikke bryr seg om hvor annonsen kom fra.
 3. **Filter** (`filter.py`): beholder jobbene som passer preferansene.
 4. **Duplikater** (`duplikater.py`): lik arbeidsgiver, tittel og sted = samme jobb.
@@ -9,9 +9,9 @@
 6. **Tjeneste** (`tjeneste.py`): kjører hele flyten. Brukes av både kommandolinjen og API-et.
 7. **API** (`api.py`): FastAPI-app som serverer de rangerte jobbene og nettsiden.
 8. **Nettside** (`frontend/`): tre sider som deler `felles.js` og `stil.css`.
-   - **Jobber** (`index.html`, `app.js`): henter `GET /jobber` én gang. Søk, sortering og kildevalg skjer i nettleseren.
+   - **Jobber** (`index.html`, `app.js`): henter `GET /jobber` og `GET /kilder` én gang. Søk, sortering og kildevalg skjer i nettleseren.
    - **Mine søknader** (`soknader.html`, `soknader.js`): viser lagrede søknader og sender endringer til API-et.
-   - **Preferanser** (`preferanser.html`, `preferanser.js`): skjema for steder, ord og poeng. Etter hver lagring hentes `GET /jobber` på nytt, så listen ved siden av viser virkningen.
+   - **Preferanser** (`preferanser.html`, `preferanser.js`): skjema for steder, ord og poeng. Etter hver lagring hentes `GET /jobber` og `GET /kilder` på nytt, så listen ved siden av viser virkningen.
 
 Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer og sletter søknader i `data/soknader.db`. API-et bruker den i endepunktene under `/soknader`, og «Mine søknader» bruker endepunktene.
 
@@ -21,7 +21,10 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | Valg | Hvorfor | Ulempe |
 |---|---|---|
 | Én modul per kilde | Kildene har ulike formater og regler. En ny kilde krever bare en modul med `hent()` og en linje i `KILDER` | Litt lik kode i `nav.py` og `tihlde.py` |
-| En kilde som feiler, stopper ikke resten | Noen jobber er bedre enn ingen | Listen kan være ufullstendig. Det vises bare i loggen |
+| En kilde som feiler, stopper ikke resten | Noen jobber er bedre enn ingen | Listen kan være ufullstendig. Nettsiden sier fra, mens kommandolinjen bare logger det |
+| Feil mellomlagres også: 2 minutter for NAV, 1 time for TIHLDE | En kilde som er nede, kalles ikke på nytt ved hvert kall, og TIHLDE hentes aldri oftere enn vi har lovet | Et kort nettbrudd kan skjule TIHLDE i en time. En omstart nullstiller ventetiden |
+| Gamle annonser vises ikke når en ny henting feiler | De kan være inaktive, og NAV krever at slike fjernes | Jobbene fra kilden er borte til den svarer igjen |
+| Eget `GET /kilder` for status | `GET /jobber` er fortsatt en ren liste. Begge bruker samme mellomlager, så kildene hentes bare én gang | Nettsiden gjør ett kall til |
 | Duplikat krever lik arbeidsgiver, tittel og sted | Bedre med et duplikat for mye enn å miste en ekte jobb | Små skrivefeil gir duplikater. «Oslo, Trondheim» sammenlignes som «Oslo», fordi bare første sted brukes |
 | Filteret kjører før duplikatfjerningen | Ellers kan «Oslo» fortrenge «Oslo, Trondheim» og så bli filtrert bort, slik at jobben forsvinner | Rekkefølgen er viktig, og en test passer på den |
 | Første forekomst beholdes | Enkelt og forutsigbart. Rekkefølgen i `kilder` avgjør hvem som vinner | Annonsen med mest informasjon er ikke alltid den som beholdes |

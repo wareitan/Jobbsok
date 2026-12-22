@@ -20,6 +20,7 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 - Filtrerer på sted og ord i tittelen
 - Rangerer jobbene og forklarer poengsummen
 - Mellomlagrer annonsene, så ikke hvert API-kall går på nettet
+- Sier fra på nettsiden når en kilde ikke svarer eller listen er ufullstendig
 - Nettside med søk, sortering og valg av kilde. Virker på mobil og i mørkt tema
 - Kommandolinje og REST-API
 - «Mine søknader»: lagre jobber og følg dem med status, frist og notat, også etter at annonsen er borte
@@ -31,7 +32,7 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 | Kilde | Data | Grunnlag |
 |---|---|---|
 | NAV | Ekte | [Offentlig stillingsfeed](https://navikt.github.io/pam-stilling-feed/) med egne [vilkår](https://arbeidsplassen.nav.no/vilkar-api). Bare annonser som er lagt ut eller endret de siste 7 dagene, kommer med |
-| TIHLDE | Ekte | [Åpent API](https://github.com/TIHLDE/Photon/blob/main/apps/api/src/routes/job/list.ts) uten nøkkel. Jeg har ingen egen avtale, så det hentes høyst én gang i timen mens API-et kjører, og bare til lokal bruk |
+| TIHLDE | Ekte | [Åpent API](https://github.com/TIHLDE/Photon/blob/main/apps/api/src/routes/job/list.ts) uten nøkkel. Jeg har ingen egen avtale, så det hentes høyst én gang i timen mens API-et kjører, også etter en feil, og bare til lokal bruk |
 | FINN | **Demo** (av som standard) | [Brukervilkårene](https://www.finn.no/vilkar/brukervilkar-finn) forbyr automatisk henting uten skriftlig samtykke. Kilden `finn-demo` er fire oppdiktede annonser |
 
 Velg kilder med `kilder` i `preferanser.toml`. Med `kilder = ["finn-demo"]` kan du prøve hele flyten uten nett: fire annonser blir til én, fordi resten er et duplikat, på feil sted eller får for få poeng.
@@ -66,6 +67,7 @@ uvicorn jobbsok.api:app
 - `/preferanser.html`: steder, ord og poeng
 - `GET /jobber`: alle jobbene som passer, de beste først
 - `GET /jobber/{id}`: én jobb, for eksempel `/jobber/nav-123`
+- `GET /kilder`: om hver kilde svarte, hvor mange annonser den hadde, og når den kan hentes på nytt
 - `GET /soknader`: alle søknadene, tidligste frist først
 - `POST /soknader`: lagre en jobb, for eksempel `{"id": "nav-123"}`
 - `PATCH /soknader/{id}`: endre status, notat eller frist
@@ -96,4 +98,4 @@ Jeg har brukt dette prosjektet til å lære hvordan man styrer et AI-verktøy gj
 - **Ekte data er rotete.** Stedsfilteret krevde først nøyaktig «Trondheim», og mistet en studentjobb på «Gløshaugen, Dragvoll». Testene var grønne, og feilen ble først synlig med ekte annonser.
 - **Les hvordan et API virker.** NAV leverer en logg over endringer, ikke en liste over ledige jobber. Samme annonse kan komme flere ganger, og de eldste kommer først. Stopper man for tidlig, mangler de nyeste.
 - **Et felles format gjør det lett å utvide.** Alle kildene returnerer `Jobb`-objekter, så TIHLDE kunne legges til uten å endre duplikatfjerningen, rangeringen eller API-et.
-- **Én kilde skal ikke stoppe resten.** Er NAV nede, vises fortsatt jobbene fra TIHLDE, og en tom liste mellomlagres ikke.
+- **Én kilde skal ikke stoppe resten.** Er NAV nede, vises fortsatt jobbene fra TIHLDE, og nettsiden sier at NAV mangler. Først ga en feil bare en tom liste. Da så det ut som om det ikke fantes jobber, og kilden ble kalt på nytt hver gang.

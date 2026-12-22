@@ -7,53 +7,95 @@ finnes bare ett sted.
 import logging
 import time
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from threading import Lock
 from types import ModuleType
+from typing import Literal
+
+import httpx
 
 from jobbsok.duplikater import fjern_duplikater
 from jobbsok.filter import filtrer
-from jobbsok.kilder import finn, nav, tihlde
+from jobbsok.kilder import Ufullstendig, finn, nav, tihlde
 from jobbsok.modell import Jobb
 from jobbsok.rangering import RangertJobb, ranger
 
 logger = logging.getLogger(__name__)
 
-# Hver kilde er en modul med funksjonen hent() -> list[Jobb].
+# Hver kilde er en modul med funksjonen hent() -> list[Jobb]. Se kilder/__init__.py.
 # Nøklene er navnene som brukes i `kilder` i preferansene.
 KILDER: dict[str, ModuleType] = {"nav": nav, "tihlde": tihlde, "finn-demo": finn}
 # Brukes når preferansene ikke sier noe. Demodata må slås på med vilje
 STANDARDKILDER = ("nav", "tihlde")
 
-LEVETID = 15 * 60  # sekunder. En kilde kan ha sin egen LEVETID
+# Hvor lenge vi venter før kilden kalles igjen, i sekunder. En kilde kan ha sine egne verdier
+LEVETID = 15 * 60
+FEILPAUSE = 2 * 60  # kortere, så jobbene kommer raskt tilbake når kilden virker igjen
+
+Status = Literal["ok", "ufullstendig", "feil"]
+
+
+@dataclass(frozen=True)
+class Henting:
+    """Resultatet av siste forsøk på å hente fra en kilde."""
+
+    jobber: list[Jobb]
+    status: Status
+    neste_forsok: float  # tidspunkt på klokken til mellomlageret
+
+
+@dataclass(frozen=True)
+class Kildestatus:
+    navn: str  # slik kilden heter i preferansene
+    status: Status
+    antall: int  # annonser fra kilden, før filtrering
+    neste_forsok_om: float  # sekunder
 
 
 class Mellomlager:
-    """Husker jobbene fra hver kilde i minnet, så ikke hvert kall går på nettet.
+    """Husker siste henting fra hver kilde i minnet, så ikke hvert kall går på nettet.
 
     Vi lagrer det kildene leverer, før filtrering. Da virker endrede preferanser med en gang.
+    Feil huskes også. Ellers ville en kilde som er nede, blitt kalt på nytt hver gang.
     """
 
-    def __init__(self, levetid: float = LEVETID, klokke: Callable[[], float] = time.monotonic):
+    def __init__(self, klokke: Callable[[], float] = time.monotonic):
         # monotonic påvirkes ikke av at systemklokken stilles. Testene sender inn sin egen klokke
-        self._levetid = levetid
-        self._klokke = klokke
-        self._lagret: dict[str, tuple[float, list[Jobb]]] = {}
+        self.klokke = klokke
+        self._lagret: dict[str, Henting] = {}
         self._las = Lock()
 
-    def hent(self, kilde: ModuleType) -> list[Jobb]:
-        """Jobbene fra kilden, enten fra minnet eller hentet på nytt."""
+    def hent(self, kilde: ModuleType) -> Henting:
+        """Siste henting fra kilden, enten fra minnet eller gjort på nytt. Kaster aldri feil."""
         # API-et kjører i flere tråder. Med låsen venter kall nummer to i stedet for å hente selv
         with self._las:
-            na = self._klokke()
-            if kilde.__name__ in self._lagret:
-                tidspunkt, jobber = self._lagret[kilde.__name__]
-                if na - tidspunkt < getattr(kilde, "LEVETID", self._levetid):
-                    return jobber
-            jobber = kilde.hent()
-            # En tom liste betyr som regel at kilden er nede, så da prøver vi igjen neste gang
-            if jobber:
-                self._lagret[kilde.__name__] = (na, jobber)
-            return jobber
+            lagret = self._lagret.get(kilde.__name__)
+            if lagret and self.klokke() < lagret.neste_forsok:
+                return lagret
+            jobber, status = _hent_fra(kilde)
+            if status == "feil":
+                pause = getattr(kilde, "FEILPAUSE", FEILPAUSE)
+            else:
+                pause = getattr(kilde, "LEVETID", LEVETID)
+            # Klokken leses på nytt, så et langt tidsavbrudd ikke spiser opp pausen
+            henting = Henting(jobber, status, self.klokke() + pause)
+            self._lagret[kilde.__name__] = henting
+            return henting
+
+
+def _hent_fra(kilde: ModuleType) -> tuple[list[Jobb], Status]:
+    """Henter fra kilden og gjør feil om til en status, så én kilde aldri stopper de andre."""
+    try:
+        return kilde.hent(), "ok"
+    except Ufullstendig as feil:
+        return feil.jobber, "ufullstendig"
+    except (httpx.HTTPError, ValueError) as feil:
+        # Ventet: kilden er nede, eller svaret kan ikke leses. Én linje i loggen holder
+        logger.error("Klarte ikke å hente fra %s: %s", kilde.__name__, feil)
+    except Exception:
+        # Bredt med vilje. Dette er trolig en feil i koden vår, så vi logger alt
+        logger.exception("Kilden %s feilet, fortsetter uten den", kilde.__name__)
+    return [], "feil"
 
 
 LAGER = Mellomlager()
@@ -70,6 +112,21 @@ def velg_kilder(preferanser: dict) -> list[ModuleType]:
     return valgte
 
 
+def kildestatus(preferanser: dict) -> list[Kildestatus]:
+    """Hvordan det gikk med hver kilde i preferansene.
+
+    Bruker samme mellomlager som finn_jobber(), så dette gir ingen ekstra henting.
+    """
+    resultat = []
+    for navn in preferanser.get("kilder", STANDARDKILDER):
+        if navn not in KILDER:
+            continue  # velg_kilder() advarer om ukjente navn
+        henting = LAGER.hent(KILDER[navn])
+        ventetid = max(0, henting.neste_forsok - LAGER.klokke())
+        resultat.append(Kildestatus(navn, henting.status, len(henting.jobber), ventetid))
+    return resultat
+
+
 def finn_jobber(preferanser: dict, kilder: Iterable[ModuleType] | None = None) -> list[RangertJobb]:
     """Henter fra kildene (via mellomlageret), filtrerer, fjerner duplikater og rangerer.
 
@@ -80,11 +137,7 @@ def finn_jobber(preferanser: dict, kilder: Iterable[ModuleType] | None = None) -
         kilder = velg_kilder(preferanser)
     jobber: list[Jobb] = []
     for kilde in kilder:
-        try:
-            jobber.extend(LAGER.hent(kilde))
-        except Exception:
-            # Bredt med vilje: en feil i én kilde skal aldri stoppe de andre
-            logger.exception("Kilden %s feilet, fortsetter uten den", kilde.__name__)
+        jobber.extend(LAGER.hent(kilde).jobber)
     # Filteret må gå først. Ellers kan "Oslo" fortrenge duplikatet "Oslo, Trondheim",
     # og så bli fjernet av stedsfilteret, slik at jobben forsvinner helt
     aktuelle = fjern_duplikater(filtrer(jobber, preferanser))

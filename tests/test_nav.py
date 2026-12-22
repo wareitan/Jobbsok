@@ -4,7 +4,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from jobbsok.kilder import nav
+from jobbsok.kilder import Ufullstendig, nav
 
 DATA = Path(__file__).parent / "data" / "nav_feed.json"
 
@@ -101,5 +101,17 @@ def test_henter_alle_sider(falsk_nav, caplog):
 
 
 def test_advarer_nar_sidegrensen_nas(falsk_nav, caplog):
-    assert [j.id for j in nav.hent(maks_sider=2)] == ["1", "2"]
+    with pytest.raises(Ufullstendig) as feil:
+        nav.hent(maks_sider=2)
+    # Jobbene som ble hentet, skal fortsatt kunne vises
+    assert [j.id for j in feil.value.jobber] == ["1", "2"]
     assert "stoppet etter 2 sider" in caplog.text
+
+
+def test_feil_kastes_videre(monkeypatch):
+    # En tom liste ville sett ut som om NAV ikke hadde noen annonser
+    ekte_klient = httpx.Client
+    nede = httpx.MockTransport(lambda request: httpx.Response(503))
+    monkeypatch.setattr(nav.httpx, "Client", lambda **kwargs: ekte_klient(transport=nede, **kwargs))
+    with pytest.raises(httpx.HTTPError):
+        nav.hent()

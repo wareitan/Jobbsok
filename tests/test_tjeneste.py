@@ -2,14 +2,23 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from jobbsok import __main__ as kommandolinje
 from jobbsok import tjeneste
-from jobbsok.kilder import finn, nav, tihlde
+from jobbsok.kilder import Ufullstendig, finn, nav, tihlde
 from jobbsok.modell import Jobb
 from jobbsok.rangering import RangertJobb
-from jobbsok.tjeneste import LEVETID, Mellomlager, finn_jobber, velg_kilder
+from jobbsok.tjeneste import (
+    FEILPAUSE,
+    LEVETID,
+    Kildestatus,
+    Mellomlager,
+    finn_jobber,
+    kildestatus,
+    velg_kilder,
+)
 
 
 class FalskKlokke:
@@ -166,13 +175,122 @@ def test_kilde_kan_ha_egen_levetid(klokke):
     assert ider(finn_jobber({}, [kilde])) == ["a-Tester"]
 
 
-@pytest.mark.parametrize("nede", [[], RuntimeError("nede")])
-def test_lagrer_ikke_nar_kilden_er_nede(nede):
-    kilde = lag_kilde_med_svar(nede, [lag_jobb("a", "Utvikler")])
+@pytest.mark.parametrize(
+    ("svar", "ventetid"),
+    [
+        ([], LEVETID),
+        (Ufullstendig([]), LEVETID),
+        (httpx.ConnectError("nede"), FEILPAUSE),
+        (RuntimeError("feil i koden"), FEILPAUSE),
+    ],
+    ids=["tomt", "ufullstendig", "nede", "uventet feil"],
+)
+def test_venter_for_nytt_forsok_uansett_utfall(klokke, svar, ventetid):
+    kilde = lag_kilde_med_svar(svar, [lag_jobb("a", "Utvikler")])
 
+    for _ in range(3):
+        assert finn_jobber({}, [kilde]) == []
+    klokke.tid = ventetid - 1
     assert finn_jobber({}, [kilde]) == []
-    # Klokken står stille, så dette ville gitt tom liste hvis svaret var lagret
+    assert kilde.kall == 1
+
+    klokke.tid = ventetid
     assert ider(finn_jobber({}, [kilde])) == ["a-Utvikler"]
+
+
+def test_ventetiden_starter_nar_hentingen_er_ferdig(klokke):
+    # Et tidsavbrudd kan ta lang tid. Det skal ikke spise opp pausen
+    def treg_feil():
+        hentinger.append(1)
+        klokke.tid += FEILPAUSE
+        raise httpx.ReadTimeout("treg")
+
+    hentinger = []
+    kilde = SimpleNamespace(__name__="a", hent=treg_feil)
+    finn_jobber({}, [kilde])
+    finn_jobber({}, [kilde])
+    assert len(hentinger) == 1
+
+
+def test_tihlde_hentes_hoyst_en_gang_i_timen_ogsa_ved_feil(monkeypatch, klokke):
+    hentinger = []
+
+    def nede():
+        hentinger.append(1)
+        raise httpx.ConnectError("nede")
+
+    monkeypatch.setattr(tihlde, "hent", nede)
+    finn_jobber({"kilder": ["tihlde"]})
+    klokke.tid = 60 * 60 - 1
+    finn_jobber({"kilder": ["tihlde"]})
+    assert len(hentinger) == 1
+
+    klokke.tid = 60 * 60
+    finn_jobber({"kilder": ["tihlde"]})
+    assert len(hentinger) == 2
+
+
+def test_gamle_jobber_vises_ikke_nar_ny_henting_feiler(klokke):
+    # De kan være inaktive, og NAV krever at inaktive annonser fjernes
+    kilde = lag_kilde_med_svar([lag_jobb("a", "Utvikler")], httpx.ConnectError("nede"))
+    finn_jobber({}, [kilde])
+    klokke.tid = LEVETID
+    assert finn_jobber({}, [kilde]) == []
+
+
+def test_nettfeil_gir_en_kort_linje_i_loggen(caplog):
+    kilde = lag_kilde_med_svar(httpx.ConnectError("ingen kontakt"))
+    finn_jobber({}, [kilde])
+    assert "ingen kontakt" in caplog.text
+    assert "Traceback" not in caplog.text
+
+
+@pytest.fixture
+def tre_kilder(monkeypatch) -> dict:
+    """En kilde som virker, en som er nede og en som stopper ved sidegrensen."""
+    kilder = {
+        "virker": lag_kilde_med_svar([lag_jobb("a", "Utvikler"), lag_jobb("a", "Tester")]),
+        "nede": lag_kilde_med_svar(httpx.ConnectError("nede"), []),
+        "stor": lag_kilde_med_svar(Ufullstendig([lag_jobb("c", "Kokk")])),
+    }
+    for navn, kilde in kilder.items():
+        kilde.__name__ = navn
+        monkeypatch.setitem(tjeneste.KILDER, navn, kilde)
+    return kilder
+
+
+def test_status_per_kilde(tre_kilder, klokke):
+    preferanser = {"kilder": list(tre_kilder)}
+    assert ider(finn_jobber(preferanser)) == ["a-Utvikler", "a-Tester", "c-Kokk"]
+    klokke.tid = 30
+
+    assert kildestatus(preferanser) == [
+        Kildestatus("virker", "ok", 2, LEVETID - 30),
+        Kildestatus("nede", "feil", 0, FEILPAUSE - 30),
+        Kildestatus("stor", "ufullstendig", 1, LEVETID - 30),
+    ]
+    # Statusen kommer fra samme henting som jobbene
+    assert [kilde.kall for kilde in tre_kilder.values()] == [1, 1, 1]
+
+
+def test_status_blir_ok_etter_vellykket_forsok(tre_kilder, klokke):
+    preferanser = {"kilder": ["nede"]}
+    assert kildestatus(preferanser)[0].status == "feil"
+    klokke.tid = FEILPAUSE
+    # Vellykket, men uten annonser
+    assert kildestatus(preferanser) == [Kildestatus("nede", "ok", 0, LEVETID)]
+
+
+def test_antallet_i_status_er_for_filtrering(tre_kilder):
+    preferanser = {"kilder": ["virker"], "steder": ["Bergen"]}
+    assert finn_jobber(preferanser) == []
+    assert kildestatus(preferanser)[0].antall == 2
+
+
+def test_nye_preferanser_gir_ikke_nytt_forsok_nar_en_kilde_er_nede(tre_kilder):
+    for steder in (["Trondheim"], ["Oslo"], []):
+        finn_jobber({"kilder": ["virker", "nede"], "steder": steder})
+    assert tre_kilder["nede"].kall == 1
 
 
 def test_nye_preferanser_virker_uten_ny_henting():

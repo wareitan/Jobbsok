@@ -4,7 +4,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from jobbsok.kilder import tihlde
+from jobbsok.kilder import Ufullstendig, tihlde
 from jobbsok.modell import Jobb
 
 DATA = Path(__file__).parent / "data" / "tihlde_jobs.json"
@@ -79,7 +79,10 @@ def test_henter_alle_sider(falsk_tihlde, caplog):
 
 def test_advarer_nar_sidegrensen_nas(falsk_tihlde, caplog):
     falsk_tihlde(_tre_sider)
-    assert [j.id for j in tihlde.hent(maks_sider=2)] == ["0", "1"]
+    with pytest.raises(Ufullstendig) as feil:
+        tihlde.hent(maks_sider=2)
+    # Jobbene som ble hentet, skal fortsatt kunne vises
+    assert [j.id for j in feil.value.jobber] == ["0", "1"]
     assert "stoppet etter 2 sider" in caplog.text
 
 
@@ -88,7 +91,8 @@ def test_advarer_nar_sidegrensen_nas(falsk_tihlde, caplog):
     [httpx.Response(503), httpx.Response(200, text="<html>ikke JSON</html>")],
     ids=["nede", "ikke JSON"],
 )
-def test_feil_gir_tom_liste(falsk_tihlde, caplog, svar):
+def test_feil_kastes_videre(falsk_tihlde, svar):
+    # En tom liste ville sett ut som om TIHLDE ikke hadde noen annonser
     falsk_tihlde(lambda request: svar)
-    assert tihlde.hent() == []
-    assert "Klarte ikke å hente fra TIHLDE" in caplog.text
+    with pytest.raises((httpx.HTTPError, ValueError)):
+        tihlde.hent()

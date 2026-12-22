@@ -11,6 +11,7 @@ import logging
 
 import httpx
 
+from jobbsok.kilder import Ufullstendig
 from jobbsok.modell import Jobb
 
 logger = logging.getLogger(__name__)
@@ -22,6 +23,8 @@ SIDESTORRELSE = 100  # det meste API-et tillater
 
 # Overstyrer levetiden i mellomlageret. Det kommer få nye annonser, så hver time holder
 LEVETID = 60 * 60  # sekunder
+# Også etter en feil: vi har lovet å hente høyst én gang i timen
+FEILPAUSE = LEVETID
 
 
 def _rydd(tekst: str | None) -> str:
@@ -59,28 +62,25 @@ def parse(annonser: list[dict]) -> list[Jobb]:
 def hent(maks_sider: int = 5) -> list[Jobb]:
     """Henter alle aktive annonser, maks `maks_sider` sider à 100.
 
-    Er TIHLDE nede, logges feilen og vi returnerer en tom liste, så de andre
-    kildene fortsatt kan brukes.
+    Er det flere sider, kastes Ufullstendig med jobbene vi har. Er TIHLDE nede, kastes
+    httpx.HTTPError, eller ValueError hvis svaret ikke kan leses.
     """
     annonser: list[dict] = []
-    try:
-        with httpx.Client(timeout=TIMEOUT) as klient:
-            side_nr = 0  # API-et teller sider fra 0
-            for _ in range(maks_sider):
-                svar = klient.get(API_URL, params={"page": side_nr, "pageSize": SIDESTORRELSE})
-                svar.raise_for_status()
-                side = svar.json()
-                annonser.extend(side["items"])
-                # nextPage er null på siste side
-                if side["nextPage"] is None:
-                    break
-                side_nr = side["nextPage"]
-            else:
-                # Kjøres bare når løkken går ut uten break, altså før siste side
-                logger.warning("TIHLDE: stoppet etter %d sider, annonser mangler", maks_sider)
-    except (httpx.HTTPError, ValueError) as feil:
-        logger.error("Klarte ikke å hente fra TIHLDE: %s", feil)
-        return []
+    with httpx.Client(timeout=TIMEOUT) as klient:
+        side_nr = 0  # API-et teller sider fra 0
+        for _ in range(maks_sider):
+            svar = klient.get(API_URL, params={"page": side_nr, "pageSize": SIDESTORRELSE})
+            svar.raise_for_status()
+            side = svar.json()
+            annonser.extend(side["items"])
+            # nextPage er null på siste side
+            if side["nextPage"] is None:
+                break
+            side_nr = side["nextPage"]
+        else:
+            # Kjøres bare når løkken går ut uten break, altså før siste side
+            logger.warning("TIHLDE: stoppet etter %d sider, annonser mangler", maks_sider)
+            raise Ufullstendig(parse(annonser))
 
     jobber = parse(annonser)
     logger.info("TIHLDE: %d annonser, %d aktive jobber", len(annonser), len(jobber))

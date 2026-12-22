@@ -16,6 +16,7 @@ from email.utils import format_datetime
 
 import httpx
 
+from jobbsok.kilder import Ufullstendig
 from jobbsok.modell import Jobb
 
 logger = logging.getLogger(__name__)
@@ -68,37 +69,33 @@ def hent(dager: int = 7, maks_sider: int = 50) -> list[Jobb]:
     """Henter endringer fra de siste `dager` dagene, maks `maks_sider` sider à 1000.
 
     Feeden starter med de eldste endringene. Stopper vi for tidlig, mangler derfor
-    de nyeste annonsene, så vi logger en advarsel hvis sidegrensen nås.
+    de nyeste annonsene, og da kastes Ufullstendig med jobbene vi har.
 
-    Er NAV nede, logges feilen og vi returnerer en tom liste, så de andre kildene
-    fortsatt kan brukes.
+    Er NAV nede, kastes httpx.HTTPError, eller ValueError hvis svaret ikke kan leses.
     """
     fra = datetime.now(UTC) - timedelta(days=dager)
     oppforinger: list[dict] = []
-    try:
-        with httpx.Client(base_url=BASE_URL, timeout=TIMEOUT) as klient:
-            token = _hent_token(klient)
-            headere = {
-                "Authorization": f"Bearer {token}",
-                "Accept": "application/json",
-                "If-Modified-Since": format_datetime(fra, usegmt=True),
-            }
-            url = "/api/v1/feed"
-            for _ in range(maks_sider):
-                svar = klient.get(url, headers=headere)
-                svar.raise_for_status()
-                side = svar.json()
-                oppforinger.extend(side["items"])
-                # next_id er null når vi har nådd slutten av feeden
-                if not side.get("next_id"):
-                    break
-                url = side["next_url"]
-            else:
-                # Kjøres bare når løkken går ut uten break, altså før slutten er nådd
-                logger.warning("NAV: stoppet etter %d sider, nyeste annonser mangler", maks_sider)
-    except (httpx.HTTPError, ValueError) as feil:
-        logger.error("Klarte ikke å hente fra NAV: %s", feil)
-        return []
+    with httpx.Client(base_url=BASE_URL, timeout=TIMEOUT) as klient:
+        token = _hent_token(klient)
+        headere = {
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "If-Modified-Since": format_datetime(fra, usegmt=True),
+        }
+        url = "/api/v1/feed"
+        for _ in range(maks_sider):
+            svar = klient.get(url, headers=headere)
+            svar.raise_for_status()
+            side = svar.json()
+            oppforinger.extend(side["items"])
+            # next_id er null når vi har nådd slutten av feeden
+            if not side.get("next_id"):
+                break
+            url = side["next_url"]
+        else:
+            # Kjøres bare når løkken går ut uten break, altså før slutten er nådd
+            logger.warning("NAV: stoppet etter %d sider, nyeste annonser mangler", maks_sider)
+            raise Ufullstendig(parse(oppforinger))
 
     jobber = parse(oppforinger)
     logger.info("NAV: %d oppføringer, %d aktive jobber", len(oppforinger), len(jobber))

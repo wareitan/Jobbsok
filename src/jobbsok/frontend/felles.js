@@ -76,6 +76,66 @@ async function kall(metode, sti, data) {
   return svar.status === 204 ? null : svar.json();
 }
 
+// --- Kildene ---
+
+const iListe = new Intl.ListFormat("nb-NO"); // «NAV og TIHLDE»
+
+const medStatus = (kilder, status) => kilder.filter((kilde) => kilde.status === status);
+const alleFeilet = (kilder) => kilder.length > 0 && medStatus(kilder, "feil").length === kilder.length;
+
+/** Status for kildene. Feiler kallet, gir det en tom liste, så jobbene vises likevel. */
+async function hentKilder() {
+  try {
+    return await kall("GET", "kilder");
+  } catch (feil) {
+    console.error(feil);
+    return [];
+  }
+}
+
+/** Én setning per kilde som ikke svarte, med tidspunktet den kan prøves igjen. */
+function lagFeiltekst(kilder) {
+  return medStatus(kilder, "feil").map(({ navn, neste_forsok_om }) => {
+    // Rundes opp til neste hele minutt, så klokkeslettet aldri er for tidlig
+    const minutt = 60 * 1000;
+    const tid = new Date(Math.ceil((Date.now() + neste_forsok_om * 1000) / minutt) * minutt);
+    const klokken = tid.toLocaleTimeString("nb-NO", { hour: "2-digit", minute: "2-digit" });
+    return `${kildenavn(navn)} svarte ikke, og kan prøves igjen kl. ${klokken}.`;
+  }).join(" ");
+}
+
+/** Sier fra når noen av kildene mangler. Svarte ingen, forklarer meldingen under det i stedet. */
+function visKildevarsel(kilder) {
+  const setninger = [];
+  if (!alleFeilet(kilder)) {
+    const navn = (liste) => iListe.format(liste.map((kilde) => kildenavn(kilde.navn)));
+    const delvis = medStatus(kilder, "ufullstendig");
+    const feil = lagFeiltekst(kilder);
+    if (feil) setninger.push(feil, `Viser bare annonser fra ${navn(kilder.filter((kilde) => kilde.status !== "feil"))}.`);
+    if (delvis.length) setninger.push(`${navn(delvis)} har flere annonser enn vi henter, så listen er ufullstendig.`);
+  }
+  const tekst = setninger.join(" ");
+  // Settes bare når den er ny, så skjermlesere ikke leser den opp etter hver lagring
+  if (el("kildevarsel").textContent !== tekst) el("kildevarsel").textContent = tekst;
+}
+
+/** Hvorfor listen er tom: [tittel, forklaring]. */
+function forklarTomListe(kilder) {
+  const antall = kilder.reduce((sum, kilde) => sum + kilde.antall, 0);
+  if (alleFeilet(kilder)) {
+    return ["Fikk ikke kontakt med kildene", `${lagFeiltekst(kilder)} Mine søknader virker som vanlig.`];
+  }
+  if (kilder.length && !antall) {
+    return ["Ingen annonser akkurat nå", "Kildene som svarte, har ingen aktive annonser."];
+  }
+  return [
+    "Ingen jobber passer",
+    `${antall ? `Ingen av de ${antall} annonsene passer preferansene dine. ` : ""}Prøv flere steder, færre ord som skjuler jobber, eller en lavere poengsum.`,
+  ];
+}
+
+// --- Overskrift og meldinger ---
+
 function visOverskrift(overskrift, ingress = "") {
   el("overskrift").textContent = overskrift;
   el("ingress").textContent = ingress;
