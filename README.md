@@ -22,6 +22,7 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 - Mellomlagrer annonsene, så ikke hvert API-kall går på nettet
 - Sier fra på nettsiden når en kilde ikke svarer eller listen er ufullstendig
 - Nettside med søk, sortering og valg av kilde. Virker på mobil og i mørkt tema
+- Merker jobber du ikke har sett før, med «Ny i ditt søk»
 - Kommandolinje og REST-API
 - «Mine søknader»: lagre jobber og følg dem med status, frist og notat, også etter at annonsen er borte. Nærmeste frist står øverst
 - «Preferanser»: endre steder, ord og poeng i nettleseren, og se med en gang hvordan listen blir. To åpne faner kan ikke overskrive hverandre
@@ -74,7 +75,7 @@ uvicorn jobbsok.api:app
 - `PUT /preferanser`: erstatt dem. Alle feltene må sendes, også versjonen. Er filen endret siden, blir svaret 409
 - `/docs`: interaktiv dokumentasjon
 
-Søknadene ligger i `data/soknader.db` og preferansene i `preferanser.toml`, begge på din egen maskin. API-et har ingen innlogging, så det skal bare kjøre lokalt.
+Søknadene ligger i `data/soknader.db` og preferansene i `preferanser.toml`, begge på din egen maskin. Hvilke jobber du har sett, huskes i nettleseren. API-et har ingen innlogging, så det skal bare kjøre lokalt.
 
 ### Sikkerhetskopi
 De to filene er ikke med i Git, og finnes bare hos deg. Stopp API-et med Ctrl+C først, så databasen ikke endres mens den kopieres. Kjør så dette i prosjektmappen:

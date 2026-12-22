@@ -2,12 +2,15 @@
 // nettleseren, så siden svarer med en gang. Felles funksjoner ligger i felles.js.
 
 const PER_SIDE = 50;
+const SETT = "jobbsok-sett"; // nøkkelen i localStorage
 
 // Alt som bestemmer hva siden viser. Endres noe her, kalles vis()
 const tilstand = { jobber: [], kilder: [], sok: "", sortering: "poeng", kilde: null, antall: PER_SIDE };
 
 // Hva vi vet om lagringen av hver jobb, ut fra id-en
 const lagring = { lagret: new Set(), underveis: new Set(), feil: new Map() };
+
+let nye = new Set(); // id-ene som er nye i dette besøket. Merkene står til neste besøk
 
 // --- Søk og sortering ---
 
@@ -32,6 +35,51 @@ function velgJobber() {
     .sort(SORTERINGER[tilstand.sortering]);
 }
 
+// --- Nytt i søket ---
+//
+// En jobb er sett når tittelen har vært på skjermen her på Jobber. Nettleseren husker id-ene per
+// kilde. Første gang en kilde svarer, er alt den har utgangspunktet, og ingenting er nytt.
+
+/** Id-ene du har sett, slik: { nav: ["nav-1"], tihlde: [] }. Tom hvis de ikke kan leses. */
+function lesSett() {
+  try {
+    return JSON.parse(localStorage.getItem(SETT)) ?? {};
+  } catch (feil) {
+    console.error(feil);
+    return {};
+  }
+}
+
+/** Leser det som er lagret først, så to åpne faner ikke sletter noe for hverandre. */
+function huskSett(jobber, kilder = []) {
+  const sett = lesSett();
+  for (const kilde of new Set([...kilder, ...jobber.map((jobb) => jobb.kilde)])) {
+    const ider = jobber.filter((jobb) => jobb.kilde === kilde).map((jobb) => jobb.id);
+    sett[kilde] = [...new Set([...(sett[kilde] ?? []), ...ider])];
+  }
+  try {
+    localStorage.setItem(SETT, JSON.stringify(sett));
+  } catch (feil) {
+    console.error(feil); // listen virker som før, men merkene kan komme igjen
+  }
+}
+
+function finnNye() {
+  const sett = lesSett();
+  const svarte = tilstand.kilder.filter((kilde) => kilde.status !== "feil").map((kilde) => kilde.navn);
+  huskSett(tilstand.jobber.filter((jobb) => !sett[jobb.kilde]), svarte);
+  const kjente = new Set(Object.values(sett).flat());
+  nye = new Set(tilstand.jobber.filter((jobb) => sett[jobb.kilde] && !kjente.has(jobb.id)).map((jobb) => jobb.id));
+}
+
+const jobbTil = new WeakMap(); // fra tittelen på skjermen til jobben
+const synlighet = new IntersectionObserver((endringer) => {
+  const sette = endringer.filter((endring) => endring.intersectionRatio >= 0.5).map((endring) => endring.target);
+  if (!sette.length) return;
+  huskSett(sette.map((tittel) => jobbTil.get(tittel)));
+  for (const tittel of sette) synlighet.unobserve(tittel);
+}, { threshold: 0.5 });
+
 // --- Visning ---
 
 function lagFrist(jobb) {
@@ -53,7 +101,13 @@ function lagFrist(jobb) {
 
 function lagJobb(jobb, hoyeste) {
   const hvem = [jobb.arbeidsgiver, jobb.sted].filter(Boolean).join(" · ");
-  const om = lag("div", "", lagTittel(jobb), lag("p", "hvem", hvem), ...lagTreff(jobb));
+  const tittel = lagTittel(jobb);
+  const om = lag("div", "", tittel, lag("p", "hvem", hvem), ...lagTreff(jobb));
+  if (nye.has(jobb.id)) {
+    om.prepend(lag("p", "nytt", "Ny i ditt søk"));
+    jobbTil.set(tittel, jobb);
+    synlighet.observe(tittel);
+  }
   return lag("li", "jobb annonse", lagPoeng(jobb, hoyeste), om, lag("div", "side", lagFrist(jobb), lagLagring(jobb)));
 }
 
@@ -134,6 +188,7 @@ function vis() {
   const hoyeste = Math.max(...tilstand.jobber.map((jobb) => jobb.poeng));
   const synlige = valgte.slice(0, tilstand.antall);
 
+  synlighet.disconnect(); // de gamle radene forsvinner
   el("liste").replaceChildren(...synlige.map((jobb) => lagJobb(jobb, hoyeste)));
   el("flere").hidden = synlige.length === valgte.length;
   el("antall").textContent = `Viser ${synlige.length} av ${antallJobber(valgte.length)}`;
@@ -179,6 +234,7 @@ async function hentLagrede() {
 /** API-et henter hver kilde bare én gang, selv om /jobber og /kilder kalles samtidig. */
 async function hentAlt() {
   [tilstand.jobber, tilstand.kilder] = await Promise.all([kall("GET", "jobber"), hentKilder(), hentLagrede()]);
+  finnNye();
 }
 
 async function hent() {
@@ -204,7 +260,11 @@ function visJobber() {
     return;
   }
 
-  visOverskrift(`${antallJobber(tilstand.jobber.length)} som passer deg`, "Ordene under hver jobb viser hvorfor den fikk poengene.");
+  const antallNye = nye.size ? ` ${antallJobber(nye.size)} er ${nye.size === 1 ? "ny" : "nye"} i ditt søk.` : "";
+  visOverskrift(
+    `${antallJobber(tilstand.jobber.length)} som passer deg`,
+    `Ordene under hver jobb viser hvorfor den fikk poengene.${antallNye}`,
+  );
   el("kontroller").inert = false;
   visKilder();
   vis();
@@ -221,17 +281,18 @@ el("flere").onclick = () => {
 el("kontroller").onsubmit = (hendelse) => hendelse.preventDefault();
 
 // «Tilbake» kan vise en gammel kopi av siden, så sjekk på nytt hva som er lagret,
-// og om preferansene har gitt en annen liste
+// om preferansene har gitt en annen liste, og hva som fortsatt er nytt
 window.addEventListener("pageshow", async (hendelse) => {
   if (!hendelse.persisted) return;
-  const for_ = JSON.stringify(tilstand.jobber);
+  const innhold = () => JSON.stringify([tilstand.jobber, [...nye]]);
+  const for_ = innhold();
   try {
     await hentAlt();
   } catch (feil) {
     console.error(feil); // den gamle listen blir stående
   }
   visKildevarsel(tilstand.kilder);
-  if (JSON.stringify(tilstand.jobber) === for_) tilstand.jobber.forEach(visLagring);
+  if (innhold() === for_) tilstand.jobber.forEach(visLagring);
   else visJobber();
 });
 
