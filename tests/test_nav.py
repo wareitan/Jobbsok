@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from jobbsok.kilder import Ufullstendig, nav
+from jobbsok.modell import Detaljer
 
 DATA = Path(__file__).parent / "data" / "nav_feed.json"
 
@@ -138,3 +139,85 @@ def test_feil_kastes_videre(monkeypatch):
     monkeypatch.setattr(nav.httpx, "Client", lambda **kwargs: ekte_klient(transport=nede, **kwargs))
     with pytest.raises(httpx.HTTPError):
         nav.hent()
+
+
+@pytest.mark.parametrize(
+    ("tekst", "frist"),
+    [
+        ("2027-01-11T00:00:00", "2027-01-11"),
+        ("2026-12-28T00:00:00Z", "2026-12-28"),
+        ("2027-02-28", "2027-02-28"),
+        ("17.01.2027", "2027-01-17"),
+        ("Snarest", None),
+        ("Søknader behandles løpende", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_frist_i_alle_formatene_nav_bruker(tekst, frist):
+    assert nav.parse_detaljer({"applicationDue": tekst}).frist == frist
+
+
+def test_detaljer_tar_bare_med_det_som_vises():
+    # Sammenligner hele objektet, så annonsetekst og kontaktpersoner ikke kan snike seg med
+    annonse = {
+        "title": "Sommerstudenter",
+        "description": "<p>Fiktiv annonse</p>",
+        "contactList": [{"name": "Oppdiktet Person"}],
+        "applicationDue": "2027-01-11T00:00:00",
+        "engagementtype": "Sesong",
+        "extent": "Heltid",
+        "occupationCategories": [
+            {"level1": "IT", "level2": "Utvikling"},
+            {"level1": "IT", "level2": "Drift"},
+            {"level1": "Natur og miljø", "level2": "Annet"},
+        ],
+    }
+    assert nav.parse_detaljer(annonse) == Detaljer("2027-01-11", "sommerjobb", "IT, Natur og miljø")
+
+
+def test_tomme_detaljer_krasjer_ikke():
+    assert nav.parse_detaljer({}) == Detaljer()
+    assert nav.parse_detaljer({"title": None, "occupationCategories": None}) == Detaljer()
+
+
+@pytest.fixture
+def detaljkall(monkeypatch) -> list[str]:
+    """NAV der annonsen "borte" gir 404, "rot" ikke er JSON, og "treg" aldri svarer.
+
+    Listen fylles med id-ene det blir spurt om.
+    """
+    kall = []
+
+    def svar(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/publicToken":
+            return httpx.Response(200, text="eyJabc.def.ghi")
+        assert request.headers["Authorization"] == "Bearer eyJabc.def.ghi"
+        id_ = request.url.path.removeprefix("/api/v1/feedentry/")
+        kall.append(id_)
+        if id_ == "borte":
+            return httpx.Response(404)
+        if id_ == "rot":
+            return httpx.Response(200, text="ikke json")
+        if id_ == "treg":
+            raise httpx.ReadTimeout("treg")
+        return httpx.Response(200, json={"uuid": id_, "ad_content": {"extent": "Deltid"}})
+
+    ekte_klient = httpx.Client
+    monkeypatch.setattr(
+        nav.httpx,
+        "Client",
+        lambda **kwargs: ekte_klient(transport=httpx.MockTransport(svar), **kwargs),
+    )
+    return kall
+
+
+def test_en_annonse_uten_detaljer_stopper_ikke_resten(detaljkall):
+    deltid = Detaljer(type="deltid")
+    assert nav.hent_detaljer(["a", "borte", "rot", "b"]) == {"a": deltid, "b": deltid}
+
+
+def test_stopper_nar_nav_ikke_svarer(detaljkall):
+    # Ellers ville siden ventet på et tidsavbrudd for hver annonse
+    assert list(nav.hent_detaljer(["a", "treg", "b"])) == ["a"]
+    assert detaljkall == ["a", "treg"]

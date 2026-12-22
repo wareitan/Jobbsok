@@ -1,6 +1,11 @@
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
 from playwright.sync_api import Page, expect
+
+from jobbsok import tjeneste
+from jobbsok.modell import Jobb
 
 
 def test_varsler_nar_en_kilde_er_nede(page: Page):
@@ -24,3 +29,48 @@ def test_lagre_forklarer_at_jobben_er_skjult_av_preferansene(page: Page):
     expect(page.get_by_role("alert")).to_have_text(
         "Ikke lagret. Jobben er ikke i gjeldende søk lenger. Last siden på nytt."
     )
+
+
+@pytest.fixture
+def ulike_typer(monkeypatch):
+    def lag(id_: str, tittel: str, **felter) -> Jobb:
+        return Jobb("tihlde", id_, tittel, "Eksempel AS", "Oslo", "https://example.com", **felter)
+
+    jobber = [
+        lag("1", "Jobb A", type="sommerjobb", fagomrade="IT"),
+        lag("2", "Jobb B", type="heltid"),
+        lag("3", "Jobb C"),
+    ]
+    kilde = SimpleNamespace(__name__="falsk_tihlde", hent=lambda: jobber)
+    monkeypatch.setitem(tjeneste.KILDER, "tihlde", kilde)
+
+
+def test_viser_bare_valgt_type(page: Page, ulike_typer):
+    page.goto("/")
+    typer = page.get_by_label("Type")
+    # Bare typene som finnes, kan velges. «Deltid» ville gitt en tom liste
+    expect(typer.locator("option")).to_have_text(
+        ["Alle typer", "Sommerjobb (1)", "Heltid (1)", "Ukjent type (1)"]
+    )
+    titler = page.locator("#liste h2")
+    typer.select_option("sommerjobb")
+    expect(titler).to_have_text(["Jobb A"])
+    # En jobb uten type kan også finnes igjen
+    typer.select_option("ukjent")
+    expect(titler).to_have_text(["Jobb C"])
+    typer.select_option("")
+    expect(titler).to_have_count(3)
+
+
+def test_viser_type_og_fagomrade(page: Page, ulike_typer):
+    page.goto("/")
+    expect(page.locator(".om")).to_have_text(["Sommerjobb · IT", "Heltid", "Ukjent type"])
+
+
+def test_nullstill_tar_ogsa_bort_typen(page: Page, ulike_typer):
+    page.goto("/")
+    page.get_by_label("Type").select_option("sommerjobb")
+    page.get_by_role("searchbox").fill("finnes ikke")
+    page.get_by_role("button", name="Nullstill søket").click()
+    expect(page.locator("#liste h2")).to_have_count(3)
+    expect(page.get_by_label("Type")).to_have_value("")

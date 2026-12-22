@@ -8,11 +8,12 @@ import pytest
 from jobbsok import __main__ as kommandolinje
 from jobbsok import tjeneste
 from jobbsok.kilder import Ufullstendig, finn, jobbnorge, nav, tihlde
-from jobbsok.modell import Jobb
+from jobbsok.modell import Detaljer, Jobb
 from jobbsok.rangering import RangertJobb
 from jobbsok.tjeneste import (
     FEILPAUSE,
     LEVETID,
+    MAKS_DETALJER,
     Kildestatus,
     Mellomlager,
     finn_jobber,
@@ -323,6 +324,73 @@ def test_samtidige_kall_henter_bare_en_gang():
     assert len(hentinger) == 1
 
 
+@pytest.fixture
+def med_detaljer(monkeypatch) -> SimpleNamespace:
+    """En kilde med to jobber, der bare "a-Utvikler" har detaljer. `spurt` er id-ene per kall."""
+
+    def hent_detaljer(ider: list[str]) -> dict[str, Detaljer]:
+        kilde.spurt.append(ider)
+        if kilde.feil:
+            raise kilde.feil
+        return {i: Detaljer("2027-01-11", "heltid", "IT") for i in ider if i == "a-Utvikler"}
+
+    kilde = lag_kilde("a", [lag_jobb("a", "Utvikler"), lag_jobb("a", "Tester")])
+    kilde.hent_detaljer, kilde.spurt, kilde.feil = hent_detaljer, [], None
+    monkeypatch.setitem(tjeneste.KILDER, "a", kilde)
+    return kilde
+
+
+def test_detaljer_fylles_inn(med_detaljer):
+    utvikler, tester = (r.jobb for r in finn_jobber({}, [med_detaljer]))
+    assert (utvikler.frist, utvikler.type, utvikler.fagomrade) == ("2027-01-11", "heltid", "IT")
+    # Jobben vises også når detaljene mangler
+    assert (tester.frist, tester.type, tester.fagomrade) == (None, None, None)
+
+
+def test_detaljer_hentes_ikke_to_ganger(med_detaljer, klokke):
+    # Heller ikke for "a-Tester", som ikke ga svar
+    assert finn_jobber({}, [med_detaljer]) == finn_jobber({}, [med_detaljer])
+    assert med_detaljer.spurt == [["a-Utvikler", "a-Tester"]]
+
+    klokke.tid = LEVETID
+    finn_jobber({}, [med_detaljer])
+    assert len(med_detaljer.spurt) == 2
+
+
+def test_detaljer_hentes_bare_for_jobbene_som_passer(med_detaljer):
+    finn_jobber({"poeng": {"tester": 1}, "min_poeng": 1}, [med_detaljer])
+    assert med_detaljer.spurt == [["a-Tester"]]
+    # Nye preferanser spør bare om den som mangler
+    finn_jobber({}, [med_detaljer])
+    assert med_detaljer.spurt == [["a-Tester"], ["a-Utvikler"]]
+
+
+def test_ovre_grense_for_detaljer(med_detaljer):
+    jobber = [lag_jobb("a", f"Jobb {i}") for i in range(MAKS_DETALJER + 5)]
+    med_detaljer.hent = lambda: jobber
+    assert len(finn_jobber({}, [med_detaljer])) == MAKS_DETALJER + 5
+    assert [len(ider) for ider in med_detaljer.spurt] == [MAKS_DETALJER]
+
+
+@pytest.mark.parametrize("feil", [httpx.ConnectError("nede"), KeyError("feil i koden")])
+def test_feil_i_detaljene_stopper_ikke_listen(med_detaljer, feil):
+    med_detaljer.feil = feil
+    for _ in range(2):
+        assert ider(finn_jobber({}, [med_detaljer])) == ["a-Utvikler", "a-Tester"]
+    assert len(med_detaljer.spurt) == 1
+
+
+def test_kildens_egen_frist_gar_foran_duplikatets(med_detaljer):
+    kopier = [lag_jobb("b", "Utvikler"), lag_jobb("b", "Tester")]
+    for kopi in kopier:
+        kopi.frist, kopi.type = "2027-02-01", "deltid"
+    jobber = [r.jobb for r in finn_jobber({}, [med_detaljer, lag_kilde("b", kopier)])]
+    assert [(j.frist, j.type) for j in jobber] == [
+        ("2027-01-11", "heltid"),
+        ("2027-02-01", "deltid"),  # uten detaljer beholdes det duplikatet sa
+    ]
+
+
 def test_kommandolinjen_skriver_ut_jobbene(monkeypatch, capsys):
     rangert = RangertJobb(lag_jobb("a", "Utvikler"), 4, {"utvikler": 4})
     monkeypatch.setattr(kommandolinje, "les_preferanser", lambda: {})
@@ -333,5 +401,6 @@ def test_kommandolinjen_skriver_ut_jobbene(monkeypatch, capsys):
     utskrift = capsys.readouterr().out
     assert "Utvikler" in utskrift
     assert "4 poeng: utvikler +4" in utskrift
+    assert "ukjent type, frist ikke oppgitt" in utskrift
     assert "Firma, Trondheim [a]" in utskrift
     assert "Fant 1 jobber" in utskrift

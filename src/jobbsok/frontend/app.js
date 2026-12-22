@@ -1,11 +1,11 @@
-// Henter jobbene én gang fra GET /jobber. Søk, sortering og kildevalg skjer her i
-// nettleseren, så siden svarer med en gang. Felles funksjoner ligger i felles.js.
+// Henter jobbene én gang fra GET /jobber. Søk, sortering og valg av kilde og type
+// skjer her i nettleseren, så siden svarer med en gang. Felles funksjoner ligger i felles.js.
 
 const PER_SIDE = 50;
 const SETT = "jobbsok-sett"; // nøkkelen i localStorage
 
 // Alt som bestemmer hva siden viser. Endres noe her, kalles vis()
-const tilstand = { jobber: [], kilder: [], sok: "", sortering: "poeng", kilde: null, antall: PER_SIDE };
+const tilstand = { jobber: [], kilder: [], sok: "", sortering: "poeng", kilde: null, type: null, antall: PER_SIDE };
 
 // Hva vi vet om lagringen av hver jobb, ut fra id-en
 const lagring = { lagret: new Set(), underveis: new Set(), feil: new Map() };
@@ -31,6 +31,7 @@ const SORTERINGER = {
 function velgJobber() {
   return tilstand.jobber
     .filter((jobb) => !tilstand.kilde || jobb.kilde === tilstand.kilde)
+    .filter((jobb) => !tilstand.type || typeTil(jobb) === tilstand.type)
     .filter((jobb) => passerSok(jobb, tilstand.sok))
     .sort(SORTERINGER[tilstand.sortering]);
 }
@@ -101,8 +102,9 @@ function lagFrist(jobb) {
 
 function lagJobb(jobb, hoyeste) {
   const hvem = [jobb.arbeidsgiver, jobb.sted].filter(Boolean).join(" · ");
+  const hva = [TYPENAVN[typeTil(jobb)], jobb.fagomrade].filter(Boolean).join(" · ");
   const tittel = lagTittel(jobb);
-  const om = lag("div", "", tittel, lag("p", "hvem", hvem), ...lagTreff(jobb));
+  const om = lag("div", "", tittel, lag("p", "hvem", hvem), lag("p", "om", hva), ...lagTreff(jobb));
   if (nye.has(jobb.id)) {
     om.prepend(lag("p", "nytt", "Ny i ditt søk"));
     jobbTil.set(tittel, jobb);
@@ -183,6 +185,18 @@ function visKilder() {
   el("kilder").hidden = kilder.length < 2;
 }
 
+/** Valgene i «Type». Bare typene som finnes i listen, er med. */
+function visTyper() {
+  const antall = (type) => tilstand.jobber.filter((jobb) => typeTil(jobb) === type).length;
+  const typer = Object.keys(TYPENAVN).filter(antall);
+  if (!typer.includes(tilstand.type)) tilstand.type = null; // den siste av typen kan være borte
+  el("type").replaceChildren(
+    new Option("Alle typer", ""),
+    ...typer.map((type) => new Option(`${TYPENAVN[type]} (${antall(type)})`, type)),
+  );
+  el("type").value = tilstand.type ?? "";
+}
+
 function vis() {
   const valgte = velgJobber();
   const hoyeste = Math.max(...tilstand.jobber.map((jobb) => jobb.poeng));
@@ -206,8 +220,9 @@ function endre(endringer) {
 
 function nullstill() {
   el("sok").value = "";
-  endre({ sok: "", kilde: null });
+  endre({ sok: "", kilde: null, type: null });
   visKilder();
+  visTyper();
   el("sok").focus();
 }
 
@@ -267,11 +282,13 @@ function visJobber() {
   );
   el("kontroller").inert = false;
   visKilder();
+  visTyper();
   vis();
 }
 
 el("sok").oninput = (hendelse) => endre({ sok: hendelse.target.value.trim() });
 el("sortering").onchange = (hendelse) => endre({ sortering: hendelse.target.value });
+el("type").onchange = (hendelse) => endre({ type: hendelse.target.value || null });
 el("flere").onclick = () => {
   const forste = tilstand.antall;
   endre({ antall: tilstand.antall + PER_SIDE });

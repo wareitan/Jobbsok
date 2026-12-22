@@ -32,6 +32,7 @@ def test_felter_mappes_riktig(jobber):
         sted="Trondheim",
         url="https://www.jobbnorge.no/ledige-stillinger/stilling/1001",
         frist="2027-01-31",
+        type="sommerjobb",
     )
 
 

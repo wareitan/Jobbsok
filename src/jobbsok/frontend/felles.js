@@ -5,8 +5,11 @@
 
 const KILDENAVN = { nav: "NAV", tihlde: "TIHLDE", jobbnorge: "Jobbnorge", "finn-demo": "FINN-demo" };
 
+const TYPENAVN = { sommerjobb: "Sommerjobb", deltid: "Deltid", heltid: "Heltid", ukjent: "Ukjent type" };
+
 const el = (id) => document.getElementById(id);
 const kildenavn = (kilde) => KILDENAVN[kilde] ?? kilde;
+const typeTil = (jobb) => jobb.type ?? "ukjent";
 const antallJobber = (n) => (n === 1 ? "1 jobb" : `${n} jobber`);
 
 /** Lager et element med klasse og innhold. Tekst blir alltid tekst, aldri HTML. */

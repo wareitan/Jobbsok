@@ -41,6 +41,8 @@ def test_hent_en_jobb(klient):
         "sted": "Trondheim",
         "url": "https://example.com/1",
         "frist": None,
+        "type": None,
+        "fagomrade": None,
         "poeng": 4,
         "treff": {"utvikler": 4},
     }

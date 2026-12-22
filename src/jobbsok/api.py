@@ -10,7 +10,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from jobbsok import soknader, tjeneste
 from jobbsok.konfig import EndretImens, lagre_preferanser, les_med_versjon, les_preferanser
-from jobbsok.modell import Jobb
+from jobbsok.modell import Jobb, Type
 from jobbsok.rangering import RangertJobb
 from jobbsok.soknader import DATABASE, Soknad, Status, sjekk_frist
 from jobbsok.tjeneste import finn_jobber, kildestatus
@@ -52,6 +52,8 @@ class JobbSvar(BaseModel):
     sted: str
     url: str
     frist: str | None
+    type: Type | None  # null når kilden ikke sier det
+    fagomrade: str | None
     poeng: int
     treff: dict[str, int]
 
@@ -157,6 +159,8 @@ def _til_svar(rangert: RangertJobb) -> JobbSvar:
         sted=jobb.sted,
         url=jobb.url,
         frist=jobb.frist,
+        type=jobb.type,
+        fagomrade=jobb.fagomrade,
         poeng=rangert.poeng,
         treff=rangert.treff,
     )

@@ -53,8 +53,8 @@ def _nokkel(jobb: Jobb) -> tuple[str, ...]:
 def fjern_duplikater(jobber: list[Jobb]) -> list[Jobb]:
     """Beholder første forekomst av hver jobb, i opprinnelig rekkefølge.
 
-    Mangler den frist, hentes fristen fra det første duplikatet som har en. Alt annet
-    kommer fra den første, så id-en til en lagret søknad ikke endres.
+    Mangler den frist eller type, hentes de fra det første duplikatet som har dem. Alt
+    annet kommer fra den første, så id-en til en lagret søknad ikke endres.
 
     To gjennomløp med dict gir forventet O(n) tid og O(n) ekstra plass.
     """
@@ -71,7 +71,8 @@ def fjern_duplikater(jobber: list[Jobb]) -> list[Jobb]:
         if len(arstall[nokkel]) > 1:
             nokkel = (*nokkel, _arstall(jobb.tittel))
         forste = resultat.setdefault(nokkel, jobb)
-        if forste.frist is None and jobb.frist is not None:
+        frist, type_ = forste.frist or jobb.frist, forste.type or jobb.type
+        if (frist, type_) != (forste.frist, forste.type):
             # En kopi, for den opprinnelige ligger i mellomlageret
-            resultat[nokkel] = replace(forste, frist=jobb.frist)
+            resultat[nokkel] = replace(forste, frist=frist, type=type_)
     return list(resultat.values())

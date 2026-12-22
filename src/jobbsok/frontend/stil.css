@@ -90,6 +90,7 @@ main { padding-block: 1.25rem 3rem; min-height: 45vh; }
 .annonse h2 a:focus-visible { outline: 0; }
 .annonse h2 a:focus-visible::after { outline: 3px solid var(--oker); outline-offset: -3px; }
 .hvem { margin-top: .25rem; }
+.om { color: var(--dempet); font-size: .9375rem; }
 .nytt { width: fit-content; margin-bottom: .375rem; padding: 0 .5rem; border-radius: 4px; background: var(--oker); color: #10242f; font-size: .875rem; font-weight: 700; }
 
 /* Poengsummen står i en liten brygge. Fargen viser hvor nær den er den høyeste summen */

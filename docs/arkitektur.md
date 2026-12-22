@@ -4,12 +4,12 @@
 1. **Kilder** (`src/jobbsok/kilder/`): hver kilde har en `hent()`-funksjon som returnerer en liste med `Jobb`. En tom liste betyr at kilden ikke har annonser. Er den nede, kastes en feil. `kilder` i `preferanser.toml` bestemmer hvilke som brukes.
 2. **Modell** (`modell.py`): felles dataklasse `Jobb`, så resten av koden ikke bryr seg om hvor annonsen kom fra.
 3. **Filter** (`filter.py`): beholder jobbene som passer preferansene. `ordtreff.py` avgjør om et ord finnes i tittelen, både her og i rangeringen.
-4. **Duplikater** (`duplikater.py`): lik arbeidsgiver, tittel og sted = samme jobb. Mangler den første frist, hentes fristen fra duplikatet.
+4. **Duplikater** (`duplikater.py`): lik arbeidsgiver, tittel og sted = samme jobb. Mangler den første frist eller type, hentes de fra duplikatet.
 5. **Rangering** (`rangering.py`): gir poeng for ord i tittelen og forklarer poengsummen. Ord med 0 poeng er unntak.
-6. **Tjeneste** (`tjeneste.py`): kjører hele flyten. Brukes av både kommandolinjen og API-et.
+6. **Tjeneste** (`tjeneste.py`): kjører hele flyten. Til slutt hentes detaljer for de 30 øverste jobbene, fra kilder som har `hent_detaljer()`. Det er NAV, som bare oppgir frist, type og fagområde der. `stillingstype.py` gjør kildenes egne ord om til sommerjobb, deltid eller heltid. Brukes av både kommandolinjen og API-et.
 7. **API** (`api.py`): FastAPI-app som serverer de rangerte jobbene og nettsiden.
 8. **Nettside** (`frontend/`): tre sider som deler `felles.js` og `stil.css`.
-   - **Jobber** (`index.html`, `app.js`): henter `GET /jobber` og `GET /kilder` én gang. Søk, sortering og kildevalg skjer i nettleseren. Nye jobber merkes med «Ny i ditt søk».
+   - **Jobber** (`index.html`, `app.js`): henter `GET /jobber` og `GET /kilder` én gang. Søk, sortering og valg av kilde og type skjer i nettleseren. Nye jobber merkes med «Ny i ditt søk».
    - **Mine søknader** (`soknader.html`, `soknader.js`): viser lagrede søknader og sender endringer til API-et. Notatet sendes mens du skriver, og fristen når du går ut av feltet.
    - **Preferanser** (`preferanser.html`, `preferanser.js`): skjema for steder, ord og poeng. Etter hver lagring hentes `GET /jobber` og `GET /kilder` på nytt, så listen ved siden av viser virkningen. Skjemaet hentes på nytt når fanen blir aktiv.
 
@@ -36,7 +36,12 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | Ulike årstall i tittelen er ulike jobber | «Sommerjobb 2027» og «Sommerjobb 2028» har hver sin frist | «Sommerjobb» slås sammen med «Sommerjobb 2027», men står for seg når begge årstallene finnes, fordi vi ikke vet hvilken den er |
 | Jobber uten arbeidsgiver slås ikke sammen | Tittel og sted er ikke nok til å vite at to jobber er like | Kan gi duplikater |
 | Filteret kjører før duplikatfjerningen | Ellers kan «Oslo» fortrenge «Oslo, Trondheim» og så bli filtrert bort, slik at jobben forsvinner | Rekkefølgen er viktig, og en test passer på den |
-| Første forekomst beholdes, men kan få fristen fra et duplikat | Id-en endres ikke, så en lagret søknad kjennes igjen. NAV oppgir ikke frist, og uten dette forsvant fristen fra TIHLDE og Jobbnorge | Er kildene uenige om fristen, vinner den som står først i `kilder` |
+| Første forekomst beholdes, men kan få fristen fra et duplikat | Id-en endres ikke, så en lagret søknad kjennes igjen. NAV oppgir ikke alltid en dato, og uten dette forsvant fristen fra TIHLDE og Jobbnorge | Er kildene uenige om fristen, vinner den som står først i `kilder` |
+| Detaljene fra NAV hentes etter rangeringen, for høyst 30 jobber | Hver annonse krever sitt eget kall. Rundt 10 kall tar et halvt sekund, mens alle de 7000 ville tatt nesten seks minutter (desember 2026) | Viser du flere enn 30 jobber, mangler resten frist og type. Detaljene hentes på nytt sammen med feeden, hvert 15. minutt |
+| Feil i detaljene huskes til neste henting, og et tidsavbrudd stopper resten | Listen vises uansett, og siden venter ikke på hver annonse når NAV er treg | Etter en kort feil kan frist og type mangle i et kvarter |
+| Typen er sommerjobb når kilden sier «Feriejobb», eller tittelen har «sommer» og stillingen ikke er fast | NAV og Jobbnorge kaller sommerjobber både «Sesong», «Engasjement», «Vikariat» og «Ekstrahjelp». Barnehagen «Sommerfryd» har faste stillinger | En sommerjobb som er ført opp som fast, vises som heltid eller deltid |
+| Ukjent type vises som «Ukjent type» | En jobb skal ikke forsvinne uten at du ser hvorfor. Den har også sitt eget valg i filteret | Filteret på sommerjobb kan gå glipp av noen |
+| Fagområdet vises, men gir ikke poeng | Bare NAV oppgir det, så poeng ville løftet NAV-jobber over like gode jobber fra andre. En sommerjobb for klimastudenter ligger dessuten under «Natur og miljø» | IT-jobber med uvanlige titler får fortsatt få poeng |
 | Poeng ut fra ord i tittelen | Lett å forklare: hver jobb viser hvilke ord som ga poeng | En god jobb med en uvanlig tittel får få poeng |
 | Ord på tre bokstaver eller færre må stå alene, lengre ord kan være del av et ord | «IT» skal ikke treffe «kvalitet», men «senior» må treffe «seniorrådgiver». I 4187 NAV-annonser (desember 2026) ville «IT» som del av ord skjult 355 jobber. Som helt ord skjuler det 24 | «kok» skjuler ikke lenger «kokk», så da må hele ordet skrives |
 | 0 poeng er et unntak | «Veileder» fikk minus for «leder» i 55 av de samme annonsene. Med `veileder = 0` ble alle rettet, og ingen andre fikk nye poeng. Skjemaet og API-et trengte ingen nye felter | At 0 har en egen betydning, må forklares. Hvert unntak må skrives inn |

@@ -7,6 +7,10 @@ Feeden er en logg over endringer, ikke et søk: samme annonse kan dukke opp
 flere ganger (f.eks. først ACTIVE, så INACTIVE). Vi går gjennom alle
 oppføringene i rekkefølge, lar den siste versjonen av hver annonse vinne og
 beholder bare aktive annonser (vilkårene krever at inaktive fjernes).
+
+Frist, stillingstype og yrkeskategori står ikke i feeden, bare i detaljene til hver annonse.
+De hentes derfor for seg, med hent_detaljer(). Annonsetekst og kontaktpersoner ligger også
+der, men tas ikke vare på.
 """
 
 import logging
@@ -16,8 +20,9 @@ from email.utils import format_datetime
 
 import httpx
 
+from jobbsok import stillingstype
 from jobbsok.kilder import Ufullstendig
-from jobbsok.modell import Jobb
+from jobbsok.modell import Detaljer, Jobb
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +34,8 @@ TIMEOUT = 30.0
 # så MAKS_SIDER gir god plass i travlere perioder
 DAGER = 14
 MAKS_SIDER = 100
+# Kortere, for detaljene hentes én om gangen mens nettsiden venter
+TIMEOUT_DETALJER = 5.0
 
 
 def _rydd(tekst: str | None) -> str:
@@ -57,6 +64,33 @@ def parse(oppforinger: list[dict]) -> list[Jobb]:
         for uuid, entry in siste.items()
         if entry["status"] == "ACTIVE"
     ]
+
+
+def _frist(tekst: str | None) -> str | None:
+    """Gjør "2027-01-11T00:00:00", "2027-02-28" og "17.01.2027" om til "ÅÅÅÅ-MM-DD".
+
+    "Snarest", "Fortløpende" og andre tekster gir ingen frist.
+    """
+    dato = (tekst or "").strip().split("T")[0]
+    for format_ in ("%Y-%m-%d", "%d.%m.%Y"):
+        try:
+            return datetime.strptime(dato, format_).date().isoformat()
+        except ValueError:
+            continue
+    return None
+
+
+def parse_detaljer(annonse: dict) -> Detaljer:
+    """Gjør `ad_content` fra detaljene til en annonse om til feltene vi viser."""
+    fagomrader = [_rydd(k.get("level1")) for k in annonse.get("occupationCategories") or []]
+    return Detaljer(
+        frist=_frist(annonse.get("applicationDue")),
+        type=stillingstype.finn(
+            annonse.get("title") or "", annonse.get("engagementtype"), annonse.get("extent")
+        ),
+        # Samme område kan stå flere ganger. dict beholder rekkefølgen
+        fagomrade=", ".join(dict.fromkeys(f for f in fagomrader if f)) or None,
+    )
 
 
 def _hent_token(klient: httpx.Client) -> str:
@@ -104,3 +138,25 @@ def hent(dager: int = DAGER, maks_sider: int = MAKS_SIDER) -> list[Jobb]:
     jobber = parse(oppforinger)
     logger.info("NAV: %d oppføringer, %d aktive jobber", len(oppforinger), len(jobber))
     return jobber
+
+
+def hent_detaljer(ider: list[str]) -> dict[str, Detaljer]:
+    """Henter detaljene til annonsene, med ett kall for hver.
+
+    Annonser som feiler, mangler i svaret. Svarer ikke NAV, stopper vi med én gang, så siden
+    ikke må vente på et tidsavbrudd for hver annonse.
+    """
+    detaljer: dict[str, Detaljer] = {}
+    with httpx.Client(base_url=BASE_URL, timeout=TIMEOUT_DETALJER) as klient:
+        headere = {"Authorization": f"Bearer {_hent_token(klient)}", "Accept": "application/json"}
+        for id_ in ider:
+            try:
+                svar = klient.get(f"/api/v1/feedentry/{id_}", headers=headere)
+                svar.raise_for_status()
+                detaljer[id_] = parse_detaljer(svar.json().get("ad_content") or {})
+            except httpx.TransportError as feil:
+                logger.warning("NAV svarte ikke, resten av detaljene mangler: %s", feil)
+                break
+            except (httpx.HTTPError, ValueError) as feil:
+                logger.warning("NAV: fikk ikke detaljene til %s: %s", id_, feil)
+    return detaljer

@@ -12,6 +12,7 @@ from datetime import datetime
 
 import httpx
 
+from jobbsok import stillingstype
 from jobbsok.kilder import Ufullstendig
 from jobbsok.modell import Jobb
 
@@ -72,6 +73,9 @@ def parse(annonser: list[dict]) -> list[Jobb]:
             sted=_sted(annonse.get("locations")),
             url=ANNONSE_URL.format(id=annonse["id"]),
             frist=_frist(annonse.get("deadline")),
+            type=stillingstype.finn(
+                annonse.get("title") or "", annonse.get("jobDuration"), annonse.get("jobScope")
+            ),
         )
         for annonse in annonser
     ]

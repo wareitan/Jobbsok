@@ -7,7 +7,7 @@ finnes bare ett sted.
 import logging
 import time
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from threading import Lock
 from types import ModuleType
 from typing import Literal
@@ -17,7 +17,7 @@ import httpx
 from jobbsok.duplikater import fjern_duplikater
 from jobbsok.filter import filtrer
 from jobbsok.kilder import Ufullstendig, finn, jobbnorge, nav, tihlde
-from jobbsok.modell import Jobb
+from jobbsok.modell import Detaljer, Jobb
 from jobbsok.rangering import RangertJobb, ranger
 
 logger = logging.getLogger(__name__)
@@ -38,6 +38,10 @@ STANDARDKILDER = ("nav", "tihlde", "jobbnorge")
 LEVETID = 15 * 60
 FEILPAUSE = 2 * 60  # kortere, så jobbene kommer raskt tilbake når kilden virker igjen
 
+# Detaljer krever ett kall per annonse, så de hentes bare for jobbene øverst i listen. Med
+# eksempelfilen er det rundt 10. Grensen er for den som viser alle jobbene i hele landet
+MAKS_DETALJER = 30
+
 Status = Literal["ok", "ufullstendig", "feil"]
 
 
@@ -48,6 +52,9 @@ class Henting:
     jobber: list[Jobb]
     status: Status
     neste_forsok: float  # tidspunkt på klokken til mellomlageret
+    # Fylles etter hvert som jobbene vises, og er borte når kilden hentes på nytt.
+    # None betyr at vi prøvde, men ikke fikk svar
+    detaljer: dict[str, Detaljer | None] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -88,6 +95,18 @@ class Mellomlager:
             self._lagret[kilde.__name__] = henting
             return henting
 
+    def detaljer(self, kilde: ModuleType, ider: list[str]) -> dict[str, Detaljer | None]:
+        """Detaljene til annonsene. Bare de vi ikke har prøvd før, hentes. Kaster aldri feil."""
+        with self._las:
+            lagret = self._lagret.get(kilde.__name__)
+            if lagret is None:
+                return {}
+            mangler = [id_ for id_ in ider if id_ not in lagret.detaljer]
+            if mangler:
+                nye = _hent_detaljer_fra(kilde, mangler)
+                lagret.detaljer.update({id_: nye.get(id_) for id_ in mangler})
+            return {id_: lagret.detaljer[id_] for id_ in ider}
+
 
 def _hent_fra(kilde: ModuleType) -> tuple[list[Jobb], Status]:
     """Henter fra kilden og gjør feil om til en status, så én kilde aldri stopper de andre."""
@@ -102,6 +121,17 @@ def _hent_fra(kilde: ModuleType) -> tuple[list[Jobb], Status]:
         # Bredt med vilje. Dette er trolig en feil i koden vår, så vi logger alt
         logger.exception("Kilden %s feilet, fortsetter uten den", kilde.__name__)
     return [], "feil"
+
+
+def _hent_detaljer_fra(kilde: ModuleType, ider: list[str]) -> dict[str, Detaljer]:
+    """Uten detaljer mangler bare frist og type, så en feil her skal aldri skjule jobbene."""
+    try:
+        return kilde.hent_detaljer(ider)
+    except (httpx.HTTPError, ValueError) as feil:
+        logger.error("Klarte ikke å hente detaljer fra %s: %s", kilde.__name__, feil)
+    except Exception:
+        logger.exception("Detaljene fra %s feilet, fortsetter uten dem", kilde.__name__)
+    return {}
 
 
 LAGER = Mellomlager()
@@ -133,11 +163,36 @@ def kildestatus(preferanser: dict) -> list[Kildestatus]:
     return resultat
 
 
+def _legg_til_detaljer(rangert: list[RangertJobb]) -> list[RangertJobb]:
+    """Fyller inn frist, type og fagområde for de øverste jobbene, hvis kilden har detaljer."""
+    ider: dict[str, list[str]] = {}
+    for r in rangert[:MAKS_DETALJER]:
+        if hasattr(KILDER.get(r.jobb.kilde), "hent_detaljer"):
+            ider.setdefault(r.jobb.kilde, []).append(r.jobb.id)
+    detaljer = {navn: LAGER.detaljer(KILDER[navn], liste) for navn, liste in ider.items()}
+
+    resultat = []
+    for r in rangert:
+        if d := detaljer.get(r.jobb.kilde, {}).get(r.jobb.id):
+            # Kopier, for de opprinnelige ligger i mellomlageret. Det kilden selv sier, går
+            # foran det som er hentet fra et duplikat
+            jobb = replace(
+                r.jobb,
+                frist=d.frist or r.jobb.frist,
+                type=d.type or r.jobb.type,
+                fagomrade=d.fagomrade,
+            )
+            r = replace(r, jobb=jobb)
+        resultat.append(r)
+    return resultat
+
+
 def finn_jobber(preferanser: dict, kilder: Iterable[ModuleType] | None = None) -> list[RangertJobb]:
     """Henter fra kildene (via mellomlageret), filtrerer, fjerner duplikater og rangerer.
 
     Uten `kilder` brukes de som står i preferansene. Testene sender inn sine egne.
     Er min_poeng satt i preferansene, tas bare jobber med minst så mange poeng med.
+    De øverste får frist og type fra detaljene sine, hvis kilden har dem der.
     """
     if kilder is None:
         kilder = velg_kilder(preferanser)
@@ -149,6 +204,7 @@ def finn_jobber(preferanser: dict, kilder: Iterable[ModuleType] | None = None) -
     aktuelle = fjern_duplikater(filtrer(jobber, preferanser))
     rangert = ranger(aktuelle, preferanser.get("poeng", {}))
     min_poeng = preferanser.get("min_poeng")
-    if min_poeng is None:
-        return rangert
-    return [r for r in rangert if r.poeng >= min_poeng]
+    if min_poeng is not None:
+        rangert = [r for r in rangert if r.poeng >= min_poeng]
+    # Til slutt, så det bare gjøres kall for jobber som faktisk vises
+    return _legg_til_detaljer(rangert)

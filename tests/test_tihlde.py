@@ -30,7 +30,16 @@ def test_felter_mappes_riktig(annonser):
         sted="Trondheim",
         url="https://tihlde.org/annonser/aaaa",
         frist="2027-01-17",
+        type="sommerjobb",
     )
+
+
+@pytest.mark.parametrize(
+    ("job_type", "forventet"),
+    [("part_time", "deltid"), ("full_time", "heltid"), ("noe_nytt", None), (None, None)],
+)
+def test_type(job_type, forventet):
+    assert tihlde.parse([{"id": "x", "jobType": job_type}])[0].type == forventet
 
 
 def test_uten_frist(annonser):

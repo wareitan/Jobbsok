@@ -24,11 +24,12 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 - Henter annonser fra NAV, TIHLDE og Jobbnorge, med én modul per kilde
 - Demokilde for FINN med oppdiktede annonser
 - Slår sammen duplikater på tvers av kilder, og beholder fristen hvis bare én av dem har den
+- Viser frist, fagområde og om jobben er sommerjobb, deltid eller heltid, når kilden oppgir det
 - Filtrerer på sted og ord i tittelen
 - Rangerer jobbene og forklarer poengsummen. Et ord med 0 poeng er et unntak: `veileder = 0` gjør at `leder` ikke trekker ned for «Veileder»
 - Mellomlagrer annonsene, så ikke hvert API-kall går på nettet
 - Sier fra på nettsiden når en kilde ikke svarer eller listen er ufullstendig
-- Nettside med søk, sortering og valg av kilde. Virker på mobil og i mørkt tema
+- Nettside med søk, sortering og valg av kilde og type. Virker på mobil og i mørkt tema
 - Merker jobber du ikke har sett før, med «Ny i ditt søk»
 - Kommandolinje og REST-API
 - «Mine søknader»: lagre jobber og følg dem med status, frist og notat, også etter at annonsen er borte. Nærmeste frist står øverst

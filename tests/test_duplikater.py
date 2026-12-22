@@ -13,6 +13,7 @@ def lag_jobb(
     sted: str = "Oslo",
     kilde: str = "test",
     frist: str | None = None,
+    type: str | None = None,
 ) -> Jobb:
     return Jobb(
         kilde=kilde,
@@ -22,6 +23,7 @@ def lag_jobb(
         sted=sted,
         url=f"https://example.com/{kilde}",
         frist=frist,
+        type=type,
     )
 
 
@@ -165,6 +167,15 @@ def test_forste_frist_vinner_nar_kildene_er_uenige():
         lag_jobb(kilde="finn", frist="2027-02-01"),
     ]
     assert [j.frist for j in fjern_duplikater(jobber)] == ["2027-01-17"]
+
+
+def test_type_og_frist_kan_komme_fra_hvert_sitt_duplikat():
+    nav = lag_jobb(kilde="nav")
+    tihlde = lag_jobb(kilde="tihlde", type="sommerjobb")
+    jobbnorge = lag_jobb(kilde="jobbnorge", type="heltid", frist="2027-01-17")
+    assert fjern_duplikater([nav, tihlde, jobbnorge]) == [
+        replace(nav, type="sommerjobb", frist="2027-01-17")
+    ]
 
 
 def test_plassen_i_listen_beholdes_nar_fristen_hentes():

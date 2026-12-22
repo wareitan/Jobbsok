@@ -1,5 +1,8 @@
 """Én modul per jobbside. Hver modul har en funksjon hent() -> list[Jobb].
 
+Oppgir kilden noe bare på siden til hver annonse, kan modulen også ha
+hent_detaljer(ider) -> dict[str, Detaljer]. Den kalles bare for jobbene som vises.
+
 En tom liste betyr at kilden svarte, men ikke har noen aktive annonser. Er kilden nede,
 kaster hent() feilen videre, så resten av programmet kan se forskjell.
 """

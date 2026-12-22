@@ -5,25 +5,29 @@
       "id": "1",
       "tittel": "Sommerjobb som utvikler 2027",
       "firma": "Eksempel AS",
-      "sted": "Trondheim"
+      "sted": "Trondheim",
+      "type": "sommerjobb"
     },
     {
       "id": "2",
       "tittel": "Sommerjobb som utvikler",
       "firma": "Eksempel",
-      "sted": "Trondheim, Norge"
+      "sted": "Trondheim, Norge",
+      "type": "sommerjobb"
     },
     {
       "id": "3",
       "tittel": "Student til IT-støtte",
       "firma": "Fiktiv Butikk AS",
-      "sted": "Oslo"
+      "sted": "Oslo",
+      "type": "deltid"
     },
     {
       "id": "4",
       "tittel": "Senior utvikler",
       "firma": "Oppdiktet Konsulent AS",
-      "sted": "Trondheim"
+      "sted": "Trondheim",
+      "type": "heltid"
     }
   ]
 }

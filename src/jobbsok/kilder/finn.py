@@ -27,6 +27,7 @@ def parse(annonser: list[dict]) -> list[Jobb]:
             arbeidsgiver=annonse["firma"],
             sted=annonse["sted"],
             url=ANNONSE_URL.format(id=annonse["id"]),
+            type=annonse.get("type"),
         )
         for annonse in annonser
     ]

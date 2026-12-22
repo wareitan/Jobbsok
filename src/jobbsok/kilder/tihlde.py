@@ -12,7 +12,7 @@ import logging
 import httpx
 
 from jobbsok.kilder import Ufullstendig
-from jobbsok.modell import Jobb
+from jobbsok.modell import Jobb, Type
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +25,12 @@ SIDESTORRELSE = 100  # det meste API-et tillater
 LEVETID = 60 * 60  # sekunder
 # Også etter en feil: vi har lovet å hente høyst én gang i timen
 FEILPAUSE = LEVETID
+
+TYPER: dict[str, Type] = {
+    "summer_job": "sommerjobb",
+    "part_time": "deltid",
+    "full_time": "heltid",
+}
 
 
 def _rydd(tekst: str | None) -> str:
@@ -52,6 +58,7 @@ def parse(annonser: list[dict]) -> list[Jobb]:
             sted=_rydd(annonse.get("location")),
             url=ANNONSE_URL.format(id=annonse["id"]),
             frist=_frist(annonse.get("deadline")),
+            type=TYPER.get(annonse.get("jobType")),
         )
         for annonse in annonser
         # API-et tar med annonser ut hele fristdagen, også etter klokkeslettet
