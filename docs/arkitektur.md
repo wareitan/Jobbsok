@@ -10,7 +10,7 @@
 7. **API** (`api.py`): FastAPI-app som serverer de rangerte jobbene og nettsiden.
 8. **Nettside** (`frontend/`): tre sider som deler `felles.js` og `stil.css`.
    - **Jobber** (`index.html`, `app.js`): henter `GET /jobber` og `GET /kilder` én gang. Søk, sortering og kildevalg skjer i nettleseren.
-   - **Mine søknader** (`soknader.html`, `soknader.js`): viser lagrede søknader og sender endringer til API-et.
+   - **Mine søknader** (`soknader.html`, `soknader.js`): viser lagrede søknader og sender endringer til API-et. Notatet sendes mens du skriver, og fristen når du går ut av feltet.
    - **Preferanser** (`preferanser.html`, `preferanser.js`): skjema for steder, ord og poeng. Etter hver lagring hentes `GET /jobber` og `GET /kilder` på nytt, så listen ved siden av viser virkningen.
 
 Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer og sletter søknader i `data/soknader.db`. API-et bruker den i endepunktene under `/soknader`, og «Mine søknader» bruker endepunktene.
@@ -41,10 +41,13 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | `tomlkit` endrer bare det som er nytt | Kommentarer og innstillinger som ikke er på siden, blir stående | Kommentaren til et ord forsvinner når ordet slettes |
 | `PUT /preferanser` erstatter alt | Skjemaet sendes samlet, og samme kall to ganger gir samme resultat | Er noe halvferdig, venter hele lagringen. Åpne faner kan overskrive hverandre |
 | Tomme ord og like ord gir 422 | Et tomt utelukket ord finnes i alle titler og ville skjult alle jobbene. «IT» og «it» ville gitt poeng to ganger | Feil skrevet rett i filen blir ikke stoppet |
-| Nettside uten rammeverk | Én liste trenger ikke React eller et byggesteg. Filene serveres som de er | Mer kode for hånd hvis siden vokser. JavaScript-koden har ingen automatiske tester |
+| Nettside uten rammeverk | Én liste trenger ikke React eller et byggesteg. Filene serveres som de er | Mer kode for hånd hvis siden vokser. JavaScript-koden testes bare gjennom nettleseren |
 | Nettsiden serveres av API-et | Samme adresse, så CORS trengs ikke, og alt startes med én kommando | Nettside og API må kjøre sammen |
 | Én HTML-fil per side | Ingen ruter i JavaScript, og hver side laster bare sin egen kode | Menyen står i alle filene og må endres tre steder |
-| Notater lagres mens du skriver | Ingen knapp å glemme. Siden viser «Lagret» først når API-et har svart. Ved feil blir teksten stående, og nettleseren spør før siden lukkes | Flere kall til API-et, og ingen angreknapp |
+| Notater lagres mens du skriver | Ingen knapp å glemme. Siden sier hva som er lagret, og først når API-et har svart. Ved feil blir teksten stående, og nettleseren spør før siden lukkes | Flere kall til API-et, og ingen angreknapp |
+| Fristen lagres når du går ut av feltet | Datofeltet er innom andre gyldige datoer mens du taster. 10.03.2028 blir til 01.01.2028 før det nye året er skrevet | En ny frist er ikke lagret før du går videre. Nettleseren spør før siden lukkes |
+| Fristen har sin egen feilmelding under feltet | Feilen blir stående når et notat lagres, og skjermlesere leser den sammen med feltet | To steder med beskjeder per søknad |
+| Nettlesertester i egen mappe og egen jobb | De finner feil som testene av API-et ikke ser. Vanlig `pytest` er like rask og krever ikke nettleser | Må startes for seg. De dekker fristen, notatet og kildevarselet, ikke hele nettsiden |
 | Én endring om gangen per søknad | Et tregt svar kan ikke overskrive en nyere endring | Åpne faner oppdaterer ikke hverandre. Siste endring vinner |
 | Frister som er ute, står nederst på siden | De haster ikke, så de som kan søkes på, kommer først | Annen rekkefølge enn i `GET /soknader`, der den eldste fristen kommer først |
 | Annonsetekst settes inn med `textContent` | Annonsene er skrevet av andre, og HTML i en tittel skal ikke kunne kjøre kode | Formatering i titler vises som vanlig tekst |

@@ -1,13 +1,14 @@
-// «Mine søknader»: viser søknadene fra GET /soknader, og lagrer endringer mens du skriver.
+// «Mine søknader»: viser søknadene fra GET /soknader. Notatet lagres mens du skriver, og
+// fristen når du går ut av feltet.
 //
-// Siden sier aldri «Lagret» før API-et har svart. Feiler lagringen, blir teksten stående
-// med en tydelig beskjed, så notatet ikke går tapt.
+// Siden sier aldri at noe er lagret før API-et har svart. Feiler lagringen, blir teksten
+// stående med en tydelig beskjed, så notatet ikke går tapt.
 
 const STATUSER = { lagret: "Lagret", søkt: "Søkt", intervju: "Intervju", tilbud: "Tilbud", avslag: "Avslag" };
 const SKRIVEPAUSE = 800; // millisekunder uten tasting før notatet lagres
 
-// Radene med endringer API-et ikke har bekreftet
-const ulagrede = new Set();
+// For hver rad: en funksjon som sier om raden har endringer API-et ikke har bekreftet
+const harUlagret = new Map();
 
 // --- Rekkefølge ---
 
@@ -21,6 +22,9 @@ const etterFrist = (a, b) =>
   fristgruppe(a) - fristgruppe(b) || (a.frist ?? "").localeCompare(b.frist ?? "");
 
 // --- Visning ---
+
+const visDato = (dato) =>
+  lesDato(dato).toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric" });
 
 /** Huset viser dager til fristen. Fargen varsler bare så lenge du ikke har søkt. */
 function lagHus({ frist, status }) {
@@ -40,13 +44,22 @@ function lagHus({ frist, status }) {
   return hus;
 }
 
+/** Hva API-et har bekreftet, for eksempel «Notat lagret.» */
+function beskrivLagring({ status, notat, frist }) {
+  const setninger = [];
+  if (status !== undefined) setninger.push("Status lagret.");
+  if (notat !== undefined) setninger.push("Notat lagret.");
+  if (frist !== undefined) setninger.push(frist ? "Frist lagret." : "Frist fjernet.");
+  return setninger.join(" ");
+}
+
 function lagFelt(navn, felt) {
   return lag("label", "felt", lag("span", "", navn), felt);
 }
 
 function lagRad(soknad) {
   const sti = `soknader/${encodeURIComponent(soknad.id)}`;
-  let venter = {}; // endringer som ikke er sendt
+  let venter = {}; // endringer i status og notat som ikke er sendt. Fristen leses fra feltet
   let sender = false;
   let slettet = false;
   let tidtaker;
@@ -54,6 +67,67 @@ function lagRad(soknad) {
   let hus = lagHus(soknad);
   const beskjed = lag("p", "beskjed");
   beskjed.role = "status";
+
+  // --- Fristen ---
+
+  const frist = lag("input", "");
+  frist.type = "date";
+  frist.min = "2000-01-01";
+  frist.max = "2099-12-31";
+  frist.value = soknad.frist ?? "";
+  const fristfeil = lag("p", "beskjed");
+  fristfeil.id = `fristfeil-${soknad.id}`;
+  fristfeil.role = "alert";
+  const fristknapp = lag("div", "");
+
+  // En halvskrevet dato har tom verdi, akkurat som et tomt felt. Bare badInput skiller dem.
+  // Chrome sier heller ikke alltid fra om den med «input», så feltet leses når svaret trengs
+  const fristErEndret = () => frist.validity.badInput || frist.value !== (soknad.frist ?? "");
+
+  function finnFristfeil() {
+    if (!fristErEndret() || frist.validity.valid) return "";
+    return frist.validity.badInput ? "Skriv hele datoen." : "Året må være mellom 2000 og 2099.";
+  }
+
+  /** Datoen er innom andre gyldige datoer mens du taster, så den er først klar når du går ut. */
+  const fristErKlar = () => document.activeElement !== frist && fristErEndret() && !finnFristfeil();
+
+  function visFristfeil() {
+    const feil = finnFristfeil();
+    fristfeil.replaceChildren(...(feil ? [lag("b", "", feil)] : []));
+    fristknapp.replaceChildren();
+    if (!feil) {
+      frist.removeAttribute("aria-invalid");
+      frist.removeAttribute("aria-describedby");
+      return;
+    }
+    frist.setAttribute("aria-invalid", "true");
+    frist.setAttribute("aria-describedby", fristfeil.id);
+    const tekst = soknad.frist ? `Bruk ${visDato(soknad.frist)}` : "Tøm feltet";
+    fristknapp.append(lagKnapp(tekst, "stille", angreFrist));
+  }
+
+  function angreFrist() {
+    frist.value = soknad.frist ?? "";
+    visFristfeil();
+    frist.focus(); // knappen er borte, så fokus må ha et sted å være
+  }
+
+  frist.oninput = () => {
+    // «Frist lagret.» gjelder ikke lenger. En beskjed om notatet eller status må få stå
+    if (!sender && !Object.keys(venter).length) beskjed.textContent = "";
+    if (!finnFristfeil()) visFristfeil(); // en ny feil vises først når du går ut av feltet
+  };
+  frist.onblur = () => {
+    // Bytter du vindu, er feltet fortsatt det aktive, og datoen kan være halvferdig
+    if (document.activeElement === frist) return;
+    visFristfeil();
+    send();
+  };
+
+  // --- Lagring ---
+
+  const harNoeASende = () => Object.keys(venter).length > 0 || fristErKlar();
 
   function visFeil(feil) {
     console.error(feil);
@@ -63,14 +137,16 @@ function lagRad(soknad) {
     }
     beskjed.replaceChildren(
       lag("b", "", "Ikke lagret. Sjekk at API-et kjører."),
-      lagKnapp("Prøv igjen", "stille", send),
+      lagKnapp("Prøv igjen", "stille", () => {
+        beskjed.textContent = "";
+        send();
+      }),
     );
   }
 
   /** Samler endringene og sender dem etter en pause. */
   function endre(endringer, pause) {
     Object.assign(venter, endringer);
-    ulagrede.add(rad);
     beskjed.textContent = "";
     clearTimeout(tidtaker);
     tidtaker = setTimeout(send, pause);
@@ -79,49 +155,39 @@ function lagRad(soknad) {
   /** Sender én endring om gangen, så et gammelt svar ikke kan overskrive et nytt. */
   async function send() {
     clearTimeout(tidtaker);
-    if (sender || slettet || !Object.keys(venter).length) return;
+    if (sender || slettet || !harNoeASende()) return;
     sender = true;
     beskjed.textContent = "Lagrer …";
-    while (Object.keys(venter).length && !slettet) {
+    const lagret = {};
+    while (harNoeASende() && !slettet) {
       const sendt = venter;
       venter = {};
+      const endringer = fristErKlar() ? { ...sendt, frist: frist.value || null } : sendt;
       try {
-        Object.assign(soknad, await kall("PATCH", sti, sendt));
+        Object.assign(soknad, await kall("PATCH", sti, endringer));
       } catch (feil) {
-        // Legg endringene tilbake. Det som er skrevet i mellomtiden, er nyere og vinner
+        // Legg endringene tilbake. Det som er skrevet i mellomtiden, er nyere og vinner.
+        // Fristen står fortsatt i feltet
         venter = { ...sendt, ...venter };
         sender = false;
         if (!slettet) visFeil(feil);
         return;
       }
+      Object.assign(lagret, endringer);
+      if (fristfeil.textContent) visFristfeil(); // knappen skal vise den fristen som nå er lagret
       const nytt = lagHus(soknad);
       hus.replaceWith(nytt);
       hus = nytt;
     }
     sender = false;
-    ulagrede.delete(rad);
-    beskjed.textContent = "Lagret";
+    const uendret = !("frist" in lagret) && fristErEndret();
+    beskjed.textContent = beskrivLagring(lagret) + (uendret ? " Fristen er ikke endret." : "");
   }
 
   const status = lag("select", "");
   for (const [verdi, navn] of Object.entries(STATUSER)) status.add(new Option(navn, verdi));
   status.value = soknad.status;
   status.onchange = () => endre({ status: status.value }, 0);
-
-  const frist = lag("input", "");
-  frist.type = "date";
-  frist.min = "2000-01-01";
-  frist.max = "2099-12-31";
-  frist.value = soknad.frist ?? "";
-  // En halvskrevet dato har tom verdi, men er ikke gyldig. Uten sjekken ville den slettet fristen
-  frist.oninput = () => {
-    if (frist.validity.valid) endre({ frist: frist.value || null }, SKRIVEPAUSE);
-    else delete venter.frist;
-  };
-  frist.onblur = () => {
-    if (frist.validity.valid) send();
-    else beskjed.replaceChildren(lag("b", "", "Fristen er ikke lagret. Skriv hele datoen."));
-  };
 
   const notat = lag("textarea", "");
   notat.value = soknad.notat;
@@ -157,7 +223,7 @@ function lagRad(soknad) {
         return;
       }
     }
-    ulagrede.delete(rad);
+    harUlagret.delete(rad);
     rad.remove();
     visAntall();
     el("overskrift").focus();
@@ -166,15 +232,16 @@ function lagRad(soknad) {
 
   const hvem = [soknad.arbeidsgiver, `Fra ${kildenavn(soknad.kilde)}`].filter(Boolean).join(" · ");
   const om = lag("div", "", lagTittel(soknad), lag("p", "hvem", hvem), lagFelt("Notat", notat), beskjed);
-  const side = lag("div", "side", lagFelt("Status", status), lagFelt("Frist", frist), sletting);
+  const side = lag("div", "side", lagFelt("Status", status), lag("div", "", lagFelt("Frist", frist), fristfeil, fristknapp), sletting);
   const rad = lag("li", "jobb soknad", hus, om, side);
+  harUlagret.set(rad, () => sender || Object.keys(venter).length > 0 || fristErEndret());
   return rad;
 }
 
 function visAntall() {
   const antall = el("liste").children.length;
   if (antall) {
-    visOverskrift(antall === 1 ? "1 søknad" : `${antall} søknader`, "Nærmeste frist øverst. Endringer lagres mens du skriver.");
+    visOverskrift(antall === 1 ? "1 søknad" : `${antall} søknader`, "Nærmeste frist øverst. Notatet lagres mens du skriver, og fristen når du går ut av feltet.");
     return;
   }
   visOverskrift("Ingen søknader ennå");
@@ -198,7 +265,7 @@ async function hent() {
 
 // Nettleseren spør før siden lukkes hvis noe ikke er lagret
 window.addEventListener("beforeunload", (hendelse) => {
-  if (ulagrede.size) hendelse.preventDefault();
+  if ([...harUlagret.values()].some((sjekk) => sjekk())) hendelse.preventDefault();
 });
 
 hent();

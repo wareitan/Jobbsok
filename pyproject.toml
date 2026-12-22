@@ -5,6 +5,8 @@ requires-python = ">=3.12"
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
+# Nettlesertestene krever Chrome, og kjøres for seg: pytest nettlesertester
+testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100

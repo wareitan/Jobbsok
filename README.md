@@ -83,8 +83,16 @@ Kjør testene:
 pytest
 ```
 
+Nettlesertestene kjøres for seg, og bruker Chrome på maskinen:
+```bash
+pip install -r requirements-nettleser.txt
+pytest nettlesertester
+```
+
+De taster i siden som en bruker, med oppdiktede jobber og en midlertidig database. Ingenting hentes fra nettet.
+
 ## Teknologi
-Python 3.12, httpx, FastAPI, SQLite, tomlkit, pytest, Ruff og GitHub Actions. Nettsiden er vanlig HTML, CSS og JavaScript. Skrifttypen er [DM Sans](src/jobbsok/frontend/dm-sans-lisens.txt).
+Python 3.12, httpx, FastAPI, SQLite, tomlkit, pytest, Playwright, Ruff og GitHub Actions. Nettsiden er vanlig HTML, CSS og JavaScript. Skrifttypen er [DM Sans](src/jobbsok/frontend/dm-sans-lisens.txt).
 
 ## Bruk av AI
 Jeg har brukt dette prosjektet til å lære hvordan man styrer et AI-verktøy gjennom et helt utviklingsløp, fra idé til testet kode på GitHub. Claude Code skrev koden, mens jeg hadde rollen som produkteier:
@@ -99,3 +107,4 @@ Jeg har brukt dette prosjektet til å lære hvordan man styrer et AI-verktøy gj
 - **Les hvordan et API virker.** NAV leverer en logg over endringer, ikke en liste over ledige jobber. Samme annonse kan komme flere ganger, og de eldste kommer først. Stopper man for tidlig, mangler de nyeste.
 - **Et felles format gjør det lett å utvide.** Alle kildene returnerer `Jobb`-objekter, så TIHLDE kunne legges til uten å endre duplikatfjerningen, rangeringen eller API-et.
 - **Én kilde skal ikke stoppe resten.** Er NAV nede, vises fortsatt jobbene fra TIHLDE, og nettsiden sier at NAV mangler. Først ga en feil bare en tom liste. Da så det ut som om det ikke fantes jobber, og kilden ble kalt på nytt hver gang.
+- **Noen feil finnes bare i nettleseren.** Et datofelt er innom andre gyldige datoer mens du taster. Tok man en pause etter dag og måned, ble feil frist lagret, selv om alle testene av API-et var grønne. Nå taster egne nettlesertester datoen slik en bruker gjør.
