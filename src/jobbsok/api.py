@@ -1,11 +1,66 @@
 """REST-API. Start med: uvicorn jobbsok.api:app --reload"""
 
-from fastapi import FastAPI
+from typing import Annotated
 
-app = FastAPI(title="jobbsok")
+from fastapi import Depends, FastAPI, HTTPException
+from pydantic import BaseModel
+
+from jobbsok.konfig import les_preferanser
+from jobbsok.rangering import RangertJobb
+from jobbsok.tjeneste import finn_jobber
+
+app = FastAPI(title="jobbsok", description="Studentjobber, rangert etter dine preferanser.")
 
 
+class JobbSvar(BaseModel):
+    """Slik ser en jobb ut i API-et."""
+
+    id: str
+    kilde: str
+    tittel: str
+    arbeidsgiver: str
+    sted: str
+    url: str
+    frist: str | None
+    poeng: int
+    treff: dict[str, int]
+
+
+def _til_svar(rangert: RangertJobb) -> JobbSvar:
+    jobb = rangert.jobb
+    return JobbSvar(
+        # Kilden er med i id-en, så to kilder ikke kan kollidere
+        id=f"{jobb.kilde}-{jobb.id}",
+        kilde=jobb.kilde,
+        tittel=jobb.tittel,
+        arbeidsgiver=jobb.arbeidsgiver,
+        sted=jobb.sted,
+        url=jobb.url,
+        frist=jobb.frist,
+        poeng=rangert.poeng,
+        treff=rangert.treff,
+    )
+
+
+def hent_jobber() -> list[JobbSvar]:
+    """Egen funksjon, så testene kan bytte den ut og slippe nettet."""
+    return [_til_svar(r) for r in finn_jobber(les_preferanser())]
+
+
+Jobber = Annotated[list[JobbSvar], Depends(hent_jobber)]
+
+
+# Vanlig def, ikke async: hentingen blokkerer, og FastAPI kjører den da i en egen tråd
 @app.get("/jobber")
-def liste_jobber():
-    # TODO: returner filtrerte jobber
-    return []
+def liste_jobber(jobber: Jobber) -> list[JobbSvar]:
+    """Alle jobbene som passer preferansene, de beste først."""
+    return jobber
+
+
+@app.get("/jobber/{jobb_id}", responses={404: {"description": "Jobben finnes ikke"}})
+def hent_jobb(jobb_id: str, jobber: Jobber) -> JobbSvar:
+    """Én jobb, for eksempel /jobber/nav-123."""
+    for jobb in jobber:
+        if jobb.id == jobb_id:
+            return jobb
+    raise HTTPException(status_code=404, detail="Fant ikke jobben")
