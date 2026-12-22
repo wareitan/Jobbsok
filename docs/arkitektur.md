@@ -10,6 +10,8 @@
 7. **API** (`api.py`): FastAPI-app som serverer de rangerte jobbene og nettsiden.
 8. **Nettside** (`frontend/`): henter `GET /jobber` én gang. Søk, sortering og kildevalg skjer i nettleseren.
 
+Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer og sletter søknader i `data/soknader.db`. API-et og nettsiden bruker den ikke ennå.
+
 ## Valg og avveininger
 | Valg | Hvorfor | Ulempe |
 |---|---|---|
@@ -20,8 +22,14 @@
 | Første forekomst beholdes | Enkelt og forutsigbart. Rekkefølgen i `kilder` avgjør hvem som vinner | Annonsen med mest informasjon er ikke alltid den som beholdes |
 | Poeng ut fra ord i tittelen | Lett å forklare: hver jobb viser hvilke ord som ga poeng | En god jobb med en uvanlig tittel får få poeng |
 | Mellomlager i minnet | Ingen database å sette opp | Tømmes når programmet stopper, så kommandolinjen henter alltid på nytt |
+| Søknader i SQLite | Notater og status finnes bare hos brukeren og må overleve en omstart. `sqlite3` følger med Python og krever ingen server | Databasen ligger bare på én maskin, uten sikkerhetskopi. Nye kolonner må legges inn i gamle databaser for hånd |
+| Kilde og jobb-id er nøkkelen til en søknad | Samme annonse kan ikke lagres to ganger, og to kilder kan ha lik id | Ligger jobben på to kilder, kan den lagres én gang fra hver |
+| Bare tittel, arbeidsgiver, lenke og frist lagres fra annonsen | Nok til å kjenne igjen jobben når annonsen er borte. Annonsetekst og kontaktpersoner trengs ikke | Resten av annonsen er tapt når den fjernes. Feltene oppdateres ikke hvis annonsen endres |
 | Preferanser i TOML | Lett å lese og skrive, tillater kommentarer og støttes av Python uten ekstra pakker | Må redigeres for hånd |
 | Nettside uten rammeverk | Én liste trenger ikke React eller et byggesteg. Filene serveres som de er | Mer kode for hånd hvis siden vokser. JavaScript-koden har ingen automatiske tester |
 | Nettsiden serveres av API-et | Samme adresse, så CORS trengs ikke, og alt startes med én kommando | Nettside og API må kjøre sammen |
 | Annonsetekst settes inn med `textContent` | Annonsene er skrevet av andre, og HTML i en tittel skal ikke kunne kjøre kode | Formatering i titler vises som vanlig tekst |
 | Demodata for FINN | Vilkårene tillater ikke automatisk henting | Ingen ekte FINN-jobber |
+
+## NAVs vilkår og lagrede søknader
+[Vilkårene](https://arbeidsplassen.nav.no/vilkar-api) krever at inaktive annonser straks fjernes fra resultatlisten, og at personopplysninger ikke lagres lenger enn nødvendig. De sier ikke noe uttrykkelig om en privat søknadslogg. Prosjektet tolker det slik at en logg over jobber brukeren selv har valgt, er greit så lenge den bare brukes lokalt. NAV har ikke bekreftet tolkningen, og den må vurderes på nytt hvis nettsiden legges åpent på nett.
