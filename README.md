@@ -32,7 +32,7 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 - Nettside med søk, sortering og valg av kilde og type. Virker på mobil og i mørkt tema
 - Merker jobber du ikke har sett før, med «Ny i ditt søk»
 - Kommandolinje og REST-API
-- «Mine søknader»: lagre jobber og følg dem med status, frist og notat, også etter at annonsen er borte. Nærmeste frist står øverst
+- «Mine søknader»: lagre jobber og følg dem med status, frist og notat, også etter at annonsen er borte. Nærmeste frist står øverst, og en gammel fane kan ikke overskrive et nyere notat
 - «Preferanser»: endre steder, ord og poeng i nettleseren, og se med en gang hvordan listen blir. To åpne faner kan ikke overskrive hverandre
 
 ## Datakilder
@@ -100,7 +100,7 @@ uvicorn jobbsok.api:app
 - `GET /kilder`: om hver kilde svarte, hvor mange annonser den hadde, og når den kan hentes på nytt
 - `GET /soknader`: alle søknadene, tidligste frist først
 - `POST /soknader`: lagre en jobb, for eksempel `{"id": "nav-123"}`
-- `PATCH /soknader/{id}`: endre status, notat eller frist
+- `PATCH /soknader/{id}`: endre status, notat eller frist. Versjonen fra `GET /soknader` må med. Er søknaden endret siden, blir svaret 409
 - `DELETE /soknader/{id}`: slett en søknad
 - `GET /preferanser`: steder, ord og poeng, og versjonen av filen
 - `PUT /preferanser`: erstatt dem. Alle feltene må sendes, også versjonen. Er filen endret siden, blir svaret 409

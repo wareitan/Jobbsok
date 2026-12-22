@@ -79,4 +79,5 @@ def page(page):
     # Klokken går til den stoppes, og kan ikke stilles tilbake. Derfor starter den litt før
     page.clock.install(time=LITT_FOR)
     page.clock.pause_at(START)
+    page.set_default_timeout(5000)  # standarden på 30 sekunder gjør en feil i en test treg
     return page

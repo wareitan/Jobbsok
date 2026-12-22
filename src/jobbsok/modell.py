@@ -24,3 +24,7 @@ class Detaljer:
     frist: str | None = None
     type: Type | None = None
     fagomrade: str | None = None
+
+
+class EndretImens(Exception):
+    """Det som skulle lagres, bygger på noe som er endret i mellomtiden."""

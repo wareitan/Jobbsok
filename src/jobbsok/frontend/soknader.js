@@ -3,6 +3,9 @@
 //
 // Siden sier aldri at noe er lagret før API-et har svart. Feiler lagringen, blir teksten
 // stående med en tydelig beskjed, så notatet ikke går tapt.
+//
+// Hver lagring sender versjonen raden bygger på. Er søknaden endret et annet sted i mellomtiden,
+// svarer API-et 409. Da slutter raden å lagre til du velger å forkaste det du har skrevet.
 
 const STATUSER = { lagret: "Lagret", søkt: "Søkt", intervju: "Intervju", tilbud: "Tilbud", avslag: "Avslag" };
 const SKRIVEPAUSE = 800; // millisekunder uten tasting før notatet lagres
@@ -11,6 +14,7 @@ const SKRIVEPAUSE = 800; // millisekunder uten tasting før notatet lagres
 //   soknad      det API-et sist har bekreftet
 //   plass       kopi av søknaden fra da raden sist ble sortert
 //   harUlagret  funksjon som sier om raden har endringer API-et ikke har bekreftet
+//   oppdater    funksjon som tar imot en nyere utgave av søknaden, eller undefined hvis den er slettet
 const rader = new Map();
 
 // --- Rekkefølge ---
@@ -25,6 +29,15 @@ const etterFrist = (a, b) =>
   fristgruppe(a) - fristgruppe(b) ||
   (a.frist ?? "").localeCompare(b.frist ?? "") ||
   a.tittel.localeCompare(b.tittel, "nb");
+
+/** Setter raden på plassen fristen tilsier. */
+function settInn(rad) {
+  const { plass } = rader.get(rad);
+  const neste = [...el("liste").children].find(
+    (annen) => annen !== rad && etterFrist(plass, rader.get(annen).plass) < 0,
+  );
+  if (!rad.isConnected || rad.nextElementSibling !== (neste ?? null)) el("liste").insertBefore(rad, neste ?? null);
+}
 
 let pekerNede = false;
 let sorteringstidtaker;
@@ -41,16 +54,12 @@ function sorterSnart() {
  */
 function sorter() {
   if (pekerNede) return; // ellers kan knappen du trykker på, flytte seg før du slipper
-  const liste = el("liste");
   const aktiv = document.activeElement?.closest(".soknad");
   const topp = aktiv?.getBoundingClientRect().top;
   for (const [rad, info] of rader) {
     if (rad === aktiv || info.plass.frist === info.soknad.frist) continue;
     info.plass = { ...info.soknad };
-    const neste = [...liste.children].find(
-      (annen) => annen !== rad && etterFrist(info.plass, rader.get(annen).plass) < 0,
-    );
-    if (rad.nextElementSibling !== (neste ?? null)) liste.insertBefore(rad, neste ?? null);
+    settInn(rad);
   }
   // Raden du står i, skal stå stille på skjermen selv om noe over den er flyttet
   if (aktiv) scrollBy(0, aktiv.getBoundingClientRect().top - topp);
@@ -97,6 +106,7 @@ function lagRad(soknad) {
   let venter = {}; // endringer i status og notat som ikke er sendt. Fristen leses fra feltet
   let sender = false;
   let slettet = false;
+  let konflikt = false;
   let tidtaker;
 
   let hus = lagHus(soknad);
@@ -150,7 +160,7 @@ function lagRad(soknad) {
 
   frist.oninput = () => {
     // «Frist lagret.» gjelder ikke lenger. En beskjed om notatet eller status må få stå
-    if (!sender && !Object.keys(venter).length) beskjed.textContent = "";
+    if (!sender && !konflikt && !Object.keys(venter).length) beskjed.textContent = "";
     if (!finnFristfeil()) visFristfeil(); // en ny feil vises først når du går ut av feltet
   };
   frist.onblur = () => {
@@ -166,8 +176,12 @@ function lagRad(soknad) {
 
   function visFeil(feil) {
     console.error(feil);
+    if (feil.status === 409) {
+      visKonflikt();
+      return;
+    }
     if (feil.status === 404) {
-      beskjed.replaceChildren(lag("b", "", "Ikke lagret. Søknaden er slettet et annet sted."));
+      visSlettet();
       return;
     }
     beskjed.replaceChildren(
@@ -179,9 +193,85 @@ function lagRad(soknad) {
     );
   }
 
+  function visSlettet() {
+    beskjed.replaceChildren(lag("b", "", "Ikke lagret. Søknaden er slettet et annet sted."));
+  }
+
+  /** Stopper lagringen. Det du har skrevet, blir stående til du selv velger å forkaste det. */
+  function visKonflikt(...tillegg) {
+    konflikt = true;
+    clearTimeout(tidtaker);
+    beskjed.replaceChildren(
+      lag("b", "", "Ikke lagret. Søknaden er endret et annet sted."),
+      ...tillegg,
+      lagKnapp("Forkast mine og hent de nye", "stille", hentDenNye),
+    );
+  }
+
+  async function hentDenNye(hendelse) {
+    hendelse.currentTarget.disabled = true; // to svar kunne overskrevet det du skriver etter det første
+    let ny;
+    try {
+      ny = (await kall("GET", "soknader")).find(({ id }) => id === soknad.id);
+    } catch (feil) {
+      console.error(feil);
+      visKonflikt("Fikk ikke hentet den. Sjekk at API-et kjører.");
+      return;
+    }
+    if (!ny) {
+      visSlettet();
+      return;
+    }
+    konflikt = false;
+    venter = {};
+    visNy(ny);
+    notat.focus(); // knappen er borte, så fokus må ha et sted å være
+  }
+
+  /** Bytter bare innholdet i feltene, så fokus og plassen på skjermen blir stående. */
+  function visNy(ny) {
+    Object.assign(soknad, ny);
+    status.value = soknad.status;
+    if (notat.value !== soknad.notat) notat.value = soknad.notat; // ellers flyttes skrivemerket
+    frist.value = soknad.frist ?? "";
+    visFristfeil();
+    byttHus();
+    beskjed.textContent = "";
+    sorterSnart();
+  }
+
+  function byttHus() {
+    const nytt = lagHus(soknad);
+    hus.replaceWith(nytt);
+    hus = nytt;
+  }
+
+  const harUlagret = () => sender || konflikt || Object.keys(venter).length > 0 || fristErEndret();
+
+  /** Tar imot søknaden slik den er nå. `forrige` er versjonen raden hadde da den ble hentet. */
+  function oppdater(ny, forrige) {
+    // Har du lagret mens vi ventet, kan svaret være eldre enn raden
+    if (sender || konflikt || slettet || soknad.versjon !== forrige) return;
+    if (!ny) {
+      if (!harUlagret()) fjern(); // ellers sier neste lagring fra at den er slettet
+    } else if (ny.versjon !== soknad.versjon) {
+      if (harUlagret()) visKonflikt();
+      else visNy(ny);
+    }
+  }
+
+  function fjern() {
+    const haddeFokus = rad.contains(document.activeElement);
+    rader.delete(rad);
+    rad.remove();
+    visAntall();
+    if (haddeFokus) el("overskrift").focus();
+  }
+
   /** Samler endringene og sender dem etter en pause. */
   function endre(endringer, pause) {
     Object.assign(venter, endringer);
+    if (konflikt) return; // beskjeden blir stående, og et nytt forsøk ville fått samme svar
     beskjed.textContent = "";
     clearTimeout(tidtaker);
     tidtaker = setTimeout(send, pause);
@@ -190,7 +280,7 @@ function lagRad(soknad) {
   /** Sender én endring om gangen, så et gammelt svar ikke kan overskrive et nytt. */
   async function send() {
     clearTimeout(tidtaker);
-    if (sender || slettet || !harNoeASende()) return;
+    if (sender || slettet || konflikt || !harNoeASende()) return;
     sender = true;
     beskjed.textContent = "Lagrer …";
     const lagret = {};
@@ -199,7 +289,7 @@ function lagRad(soknad) {
       venter = {};
       const endringer = fristErKlar() ? { ...sendt, frist: frist.value || null } : sendt;
       try {
-        Object.assign(soknad, await kall("PATCH", sti, endringer));
+        Object.assign(soknad, await kall("PATCH", sti, { ...endringer, versjon: soknad.versjon }));
       } catch (feil) {
         // Legg endringene tilbake. Det som er skrevet i mellomtiden, er nyere og vinner.
         // Fristen står fortsatt i feltet
@@ -210,9 +300,7 @@ function lagRad(soknad) {
       }
       Object.assign(lagret, endringer);
       if (fristfeil.textContent) visFristfeil(); // knappen skal vise den fristen som nå er lagret
-      const nytt = lagHus(soknad);
-      hus.replaceWith(nytt);
-      hus = nytt;
+      byttHus();
     }
     sender = false;
     const uendret = !("frist" in lagret) && fristErEndret();
@@ -259,9 +347,7 @@ function lagRad(soknad) {
         return;
       }
     }
-    rader.delete(rad);
-    rad.remove();
-    visAntall();
+    fjern();
     el("overskrift").focus();
   }
   visSlettknapp();
@@ -273,7 +359,8 @@ function lagRad(soknad) {
   rader.set(rad, {
     soknad,
     plass: { ...soknad },
-    harUlagret: () => sender || Object.keys(venter).length > 0 || fristErEndret(),
+    harUlagret,
+    oppdater,
   });
   return rad;
 }
@@ -281,6 +368,7 @@ function lagRad(soknad) {
 function visAntall() {
   const antall = el("liste").children.length;
   if (antall) {
+    el("melding").hidden = true;
     visOverskrift(antall === 1 ? "1 søknad" : `${antall} søknader`, "Nærmeste frist øverst. Notatet lagres mens du skriver, og fristen når du går ut av feltet.");
     return;
   }
@@ -290,17 +378,42 @@ function visAntall() {
 
 // --- Henting ---
 
+let hentet = false; // listen er på skjermen
+
 async function hent() {
   visOverskrift("Henter søknader …");
   visLasterader();
   try {
     const soknader = await kall("GET", "soknader");
     el("liste").replaceChildren(...soknader.sort(etterFrist).map(lagRad));
+    hentet = true;
     visAntall();
   } catch (feil) {
     console.error(feil);
     visHentefeil("Fikk ikke hentet søknadene", hent);
   }
+}
+
+/** Når fanen blir aktiv: henter det som er endret et annet sted. Rører ikke noe som er ulagret. */
+async function oppdater() {
+  if (!hentet) return;
+  const forrige = new Map([...rader.values()].map(({ soknad }) => [soknad.id, soknad.versjon]));
+  let soknader;
+  try {
+    soknader = await kall("GET", "soknader");
+  } catch (feil) {
+    console.error(feil); // ingen beskjed: versjonen sjekkes uansett når du lagrer
+    return;
+  }
+  const nye = new Map(soknader.map((soknad) => [soknad.id, soknad]));
+  for (const info of [...rader.values()]) {
+    const { id } = info.soknad;
+    if (forrige.has(id)) info.oppdater(nye.get(id), forrige.get(id));
+    nye.delete(id);
+  }
+  // Resten er lagret et annet sted. De som var her da vi spurte, er slettet mens vi ventet
+  for (const [id, soknad] of nye) if (!forrige.has(id)) settInn(lagRad(soknad));
+  visAntall();
 }
 
 el("liste").addEventListener("focusout", sorterSnart);
@@ -313,6 +426,12 @@ for (const slippes of ["pointerup", "pointercancel"]) {
     sorterSnart();
   });
 }
+
+// focus trengs også: Går du mellom to vinduer, kan begge være synlige hele tiden
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) oppdater();
+});
+window.addEventListener("focus", oppdater);
 
 // Nettleseren spør før siden lukkes hvis noe ikke er lagret
 window.addEventListener("beforeunload", (hendelse) => {

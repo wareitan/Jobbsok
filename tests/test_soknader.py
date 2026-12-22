@@ -1,9 +1,10 @@
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
-from jobbsok.modell import Jobb
+from jobbsok.modell import EndretImens, Jobb
 from jobbsok.soknader import STATUSER, Soknad, endre, hent, hent_alle, lagre, slett
 
 
@@ -76,7 +77,7 @@ def test_endre_ett_felt_beholder_resten(sti):
     lagre(lag_jobb(frist="2027-01-15"), sti)
     endre("nav", "1", notat="Ring Kari", sti=sti)
 
-    assert endre("nav", "1", status="intervju", sti=sti) is True
+    assert endre("nav", "1", status="intervju", sti=sti)
 
     soknad = hent("nav", "1", sti)
     assert (soknad.status, soknad.notat, soknad.frist) == ("intervju", "Ring Kari", "2027-01-15")
@@ -151,7 +152,7 @@ def test_slett_fjerner_bare_den_ene(sti):
 
 
 def test_ukjent_soknad_kan_ikke_endres_eller_slettes(sti):
-    assert endre("nav", "finnes-ikke", status="søkt", sti=sti) is False
+    assert endre("nav", "finnes-ikke", status="søkt", sti=sti) is None
     assert slett("nav", "finnes-ikke", sti) is False
 
 
@@ -183,3 +184,50 @@ def test_bare_avtalte_felter_lagres(sti):
         "status",
         "notat",
     ]
+
+
+def test_gammel_versjon_overskriver_ikke(sti):
+    lagre(lag_jobb(), sti)
+    gammel = hent("nav", "1", sti).versjon
+    endre("nav", "1", notat="Intervju mandag", versjon=gammel, sti=sti)
+
+    # Også når det er et annet felt som endres. Ingenting slås sammen automatisk
+    for endring in ({"notat": "Ring Kari"}, {"status": "søkt"}, {"frist": "2027-01-15"}):
+        with pytest.raises(EndretImens):
+            endre("nav", "1", **endring, versjon=gammel, sti=sti)
+
+    soknad = hent("nav", "1", sti)
+    assert (soknad.notat, soknad.status, soknad.frist) == ("Intervju mandag", "lagret", None)
+
+
+def test_endring_gir_soknaden_med_ny_versjon(sti):
+    lagre(lag_jobb(), sti)
+    versjoner = [hent("nav", "1", sti).versjon]
+    for endring in ({"notat": "Hei"}, {"status": "søkt"}, {"frist": "2027-01-15"}):
+        soknad = endre("nav", "1", **endring, versjon=versjoner[-1], sti=sti)
+        assert soknad == hent("nav", "1", sti)
+        versjoner.append(soknad.versjon)
+    assert len(set(versjoner)) == 4
+
+
+def test_samme_lagring_to_ganger_er_ingen_konflikt(sti):
+    # Skjer når lagringen gikk bra, men svaret ble borte
+    lagre(lag_jobb(), sti)
+    gammel = hent("nav", "1", sti).versjon
+    for _ in range(2):
+        assert endre("nav", "1", notat="Hei", versjon=gammel, sti=sti).notat == "Hei"
+
+
+def test_bare_en_av_flere_samtidige_lagringer_vinner(sti):
+    lagre(lag_jobb(), sti)
+    versjon = hent("nav", "1", sti).versjon
+
+    def forsok(notat: str) -> str | None:
+        try:
+            return endre("nav", "1", notat=notat, versjon=versjon, sti=sti).notat
+        except EndretImens:
+            return None
+
+    with ThreadPoolExecutor() as trader:
+        lagret = [n for n in trader.map(forsok, [f"Notat {i}" for i in range(8)]) if n]
+    assert lagret == [hent("nav", "1", sti).notat]

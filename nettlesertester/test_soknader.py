@@ -29,9 +29,16 @@ class Side:
         self.notat = page.get_by_label("Notat", exact=True)
         self.beskjed = page.get_by_role("status")
         self.sendt = []  # innholdet i hver PATCH
-        page.on("request", lambda r: r.method == "PATCH" and self.sendt.append(r.post_data_json))
+        page.on("request", self._husk)
         page.goto("/soknader.html")
         expect(self.frist).to_have_value(frist or "")
+
+    def _husk(self, foresporsel):
+        if foresporsel.method == "PATCH":
+            # Versjonen er med i alle, og har sine egne tester i test_faner.py
+            data = foresporsel.post_data_json
+            assert data.pop("versjon")
+            self.sendt.append(data)
 
     def tast(self, felt, tekst: str):
         felt.focus()

@@ -120,6 +120,24 @@ LAGRET = {
 }
 
 
+def hent_soknader(klient: TestClient) -> list[dict]:
+    """Alle søknadene uten versjonen, som har sine egne tester."""
+    svar = klient.get("/soknader")
+    assert svar.status_code == 200
+    return [uten_versjon(soknad) for soknad in svar.json()]
+
+
+def uten_versjon(soknad: dict) -> dict:
+    return {felt: verdi for felt, verdi in soknad.items() if felt != "versjon"}
+
+
+def endre(klient: TestClient, id_: str, endring: dict):
+    """PATCH med versjonen søknaden har nå."""
+    versjoner = {s["id"]: s["versjon"] for s in klient.get("/soknader").json()}
+    data = {"versjon": versjoner.get(id_, "ukjent")} | endring
+    return klient.patch(f"/soknader/{id_}", json=data)
+
+
 def test_ingen_soknader_gir_tom_liste(klient):
     svar = klient.get("/soknader")
     assert svar.status_code == 200
@@ -129,50 +147,50 @@ def test_ingen_soknader_gir_tom_liste(klient):
 def test_lagre_soknad(klient):
     svar = klient.post("/soknader", json={"id": "nav-1"})
     assert svar.status_code == 201
-    assert svar.json() == LAGRET
-    assert klient.get("/soknader").json() == [LAGRET]
+    assert uten_versjon(svar.json()) == LAGRET
+    assert hent_soknader(klient) == [LAGRET]
 
 
 def test_dobbel_lagring_gir_409_og_beholder_notatet(klient):
     klient.post("/soknader", json={"id": "nav-1"})
-    klient.patch("/soknader/nav-1", json={"notat": "Ring Kari"})
+    endre(klient, "nav-1", {"notat": "Ring Kari"})
 
     svar = klient.post("/soknader", json={"id": "nav-1"})
 
     assert svar.status_code == 409
     assert svar.json() == {"detail": "Jobben er lagret fra før"}
-    assert klient.get("/soknader").json() == [LAGRET | {"notat": "Ring Kari"}]
+    assert hent_soknader(klient) == [LAGRET | {"notat": "Ring Kari"}]
 
 
 def test_ukjent_jobb_kan_ikke_lagres(klient):
     svar = klient.post("/soknader", json={"id": "nav-999"})
     assert svar.status_code == 404
-    assert klient.get("/soknader").json() == []
+    assert hent_soknader(klient) == []
 
 
 @pytest.mark.parametrize("data", [{}, {"id": None}, {"id": "nav-1", "tittel": "Min egen"}])
 def test_ugyldig_ny_soknad_gir_422(klient, data):
     assert klient.post("/soknader", json=data).status_code == 422
-    assert klient.get("/soknader").json() == []
+    assert hent_soknader(klient) == []
 
 
 def test_endre_bare_feltene_som_sendes(klient):
     klient.post("/soknader", json={"id": "nav-1"})
-    klient.patch("/soknader/nav-1", json={"notat": "Ring Kari", "frist": "2027-01-15"})
+    endre(klient, "nav-1", {"notat": "Ring Kari", "frist": "2027-01-15"})
 
-    svar = klient.patch("/soknader/nav-1", json={"status": "søkt"})
+    svar = endre(klient, "nav-1", {"status": "søkt"})
 
     assert svar.status_code == 200
     forventet = LAGRET | {"status": "søkt", "notat": "Ring Kari", "frist": "2027-01-15"}
-    assert svar.json() == forventet
-    assert klient.get("/soknader").json() == [forventet]
+    assert uten_versjon(svar.json()) == forventet
+    assert hent_soknader(klient) == [forventet]
 
 
 def test_null_fjerner_fristen(klient):
     klient.post("/soknader", json={"id": "nav-1"})
-    klient.patch("/soknader/nav-1", json={"frist": "2027-01-15"})
+    endre(klient, "nav-1", {"frist": "2027-01-15"})
 
-    svar = klient.patch("/soknader/nav-1", json={"frist": None})
+    svar = endre(klient, "nav-1", {"frist": None})
 
     assert svar.status_code == 200
     assert svar.json()["frist"] is None
@@ -195,9 +213,9 @@ def test_null_fjerner_fristen(klient):
 def test_ugyldig_endring_gir_422_og_endrer_ingenting(klient, data):
     klient.post("/soknader", json={"id": "nav-1"})
 
-    assert klient.patch("/soknader/nav-1", json=data).status_code == 422
+    assert endre(klient, "nav-1", data).status_code == 422
 
-    assert klient.get("/soknader").json() == [LAGRET]
+    assert hent_soknader(klient) == [LAGRET]
 
 
 def test_slett_soknad(klient):
@@ -208,12 +226,12 @@ def test_slett_soknad(klient):
 
     assert svar.status_code == 204
     assert svar.content == b""
-    assert [s["id"] for s in klient.get("/soknader").json()] == ["nav-2"]
+    assert [s["id"] for s in hent_soknader(klient)] == ["nav-2"]
 
 
 def test_ukjent_soknad_gir_404(klient):
     for svar in (
-        klient.patch("/soknader/nav-1", json={"status": "søkt"}),
+        endre(klient, "nav-1", {"status": "søkt"}),
         klient.delete("/soknader/nav-1"),
     ):
         assert svar.status_code == 404
@@ -224,8 +242,8 @@ def test_soknaden_finnes_selv_om_annonsen_er_borte(klient, monkeypatch):
     klient.post("/soknader", json={"id": "nav-1"})
     monkeypatch.setattr(api, "finn_jobber", lambda _: [])
 
-    assert klient.get("/soknader").json() == [LAGRET]
-    assert klient.patch("/soknader/nav-1", json={"status": "avslag"}).status_code == 200
+    assert hent_soknader(klient) == [LAGRET]
+    assert endre(klient, "nav-1", {"status": "avslag"}).status_code == 200
     assert klient.delete("/soknader/nav-1").status_code == 204
 
 
@@ -234,9 +252,34 @@ def test_kilde_med_bindestrek_i_navnet(klient, monkeypatch):
     monkeypatch.setattr(api, "finn_jobber", lambda _: [RangertJobb(jobb, 0, {})])
 
     assert klient.post("/soknader", json={"id": "finn-demo-a-1"}).status_code == 201
-    svar = klient.patch("/soknader/finn-demo-a-1", json={"status": "søkt"})
+    svar = endre(klient, "finn-demo-a-1", {"status": "søkt"})
 
     assert (svar.json()["id"], svar.json()["status"]) == ("finn-demo-a-1", "søkt")
+
+
+def test_gammel_versjon_gir_409_og_beholder_notatet(klient):
+    gammel = klient.post("/soknader", json={"id": "nav-1"}).json()["versjon"]
+    endre(klient, "nav-1", {"notat": "Intervju mandag"})
+
+    svar = klient.patch("/soknader/nav-1", json={"notat": "Ring Kari", "versjon": gammel})
+
+    assert svar.status_code == 409
+    assert svar.json() == {"detail": "Søknaden er endret siden den ble hentet"}
+    assert hent_soknader(klient) == [LAGRET | {"notat": "Intervju mandag"}]
+
+
+def test_svaret_har_versjonen_neste_endring_trenger(klient):
+    svar = klient.post("/soknader", json={"id": "nav-1"})
+    for notat in ("Ring", "Ring Kari"):
+        data = {"notat": notat, "versjon": svar.json()["versjon"]}
+        svar = klient.patch("/soknader/nav-1", json=data)
+        assert svar.status_code == 200
+    assert klient.get("/soknader").json() == [svar.json()]
+
+
+def test_versjonen_maa_sendes(klient):
+    klient.post("/soknader", json={"id": "nav-1"})
+    assert klient.patch("/soknader/nav-1", json={"status": "søkt"}).status_code == 422
 
 
 PREFERANSER = {

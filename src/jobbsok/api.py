@@ -9,8 +9,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from jobbsok import soknader, tjeneste
-from jobbsok.konfig import EndretImens, lagre_preferanser, les_med_versjon, les_preferanser
-from jobbsok.modell import Jobb, Type
+from jobbsok.konfig import lagre_preferanser, les_med_versjon, les_preferanser
+from jobbsok.modell import EndretImens, Jobb, Type
 from jobbsok.rangering import RangertJobb
 from jobbsok.soknader import DATABASE, Soknad, Status, sjekk_frist
 from jobbsok.tjeneste import finn_jobber, kildestatus
@@ -81,6 +81,7 @@ class SoknadSvar(BaseModel):
     frist: str | None
     status: Status
     notat: str
+    versjon: str  # sendes tilbake i PATCH, så en gammel fane ikke overskriver noe nyere
 
 
 class NySoknad(BaseModel):
@@ -93,12 +94,20 @@ class NySoknad(BaseModel):
 
 
 class SoknadEndring(BaseModel):
-    """Felter som ikke sendes, endres ikke. `"frist": null` fjerner fristen."""
+    """Felter som ikke sendes, endres ikke. `"frist": null` fjerner fristen.
+
+    `versjon` må alltid med, og er den du fikk sist søknaden ble hentet eller endret.
+    """
 
     model_config = ConfigDict(
         extra="forbid",
         json_schema_extra={
-            "example": {"status": "søkt", "notat": "Sendt mandag", "frist": "2027-01-15"}
+            "example": {
+                "status": "søkt",
+                "notat": "Sendt mandag",
+                "frist": "2027-01-15",
+                "versjon": "versjonen fra GET /soknader",
+            }
         },
     )
 
@@ -106,6 +115,7 @@ class SoknadEndring(BaseModel):
     status: Status = None
     notat: str = None
     frist: Frist | None = None
+    versjon: str
 
 
 class PreferanserSvar(BaseModel):
@@ -180,6 +190,7 @@ def _til_soknadsvar(soknad: Soknad) -> SoknadSvar:
         frist=soknad.frist,
         status=soknad.status,
         notat=soknad.notat,
+        versjon=soknad.versjon,
     )
 
 
@@ -271,17 +282,28 @@ def lagre_soknad(ny: NySoknad, jobber: Jobber, database: Database) -> SoknadSvar
     return _til_soknadsvar(finn_soknad(ny.id, database))
 
 
-@app.patch("/soknader/{soknad_id}", responses={404: {"description": "Søknaden finnes ikke"}})
-def endre_soknad(
-    soknad_id: str, endring: SoknadEndring, soknad: FunnetSoknad, database: Database
-) -> SoknadSvar:
+@app.patch(
+    "/soknader/{soknad_id}",
+    responses={
+        404: {"description": "Søknaden finnes ikke"},
+        409: {"description": "Søknaden er endret siden den ble hentet"},
+    },
+)
+def endre_soknad(endring: SoknadEndring, soknad: FunnetSoknad, database: Database) -> SoknadSvar:
     """Endrer status, notat eller frist. Felter som ikke sendes, beholdes."""
     felter = endring.model_dump(exclude_unset=True)
     if "frist" in felter and felter["frist"] is None:
         felter["frist"] = ""  # soknader.endre() bruker tom tekst for å fjerne fristen
-    soknader.endre(soknad.kilde, soknad.jobb_id, **felter, sti=database)
-    # Hentes på nytt, så svaret viser det som faktisk ble lagret
-    return _til_soknadsvar(finn_soknad(soknad_id, database))
+    try:
+        lagret = soknader.endre(soknad.kilde, soknad.jobb_id, **felter, sti=database)
+    except EndretImens as feil:
+        raise HTTPException(
+            status_code=409, detail="Søknaden er endret siden den ble hentet"
+        ) from feil
+    if lagret is None:  # slettet etter at finn_soknad() fant den
+        raise HTTPException(status_code=404, detail="Fant ikke søknaden")
+    # Ikke hentet på nytt: Da kunne svaret hatt versjonen til en fane som lagret rett etter
+    return _til_soknadsvar(lagret)
 
 
 @app.delete(

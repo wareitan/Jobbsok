@@ -9,6 +9,8 @@ from threading import Lock
 
 import tomlkit
 
+from jobbsok.modell import EndretImens
+
 logger = logging.getLogger(__name__)
 
 PREFERANSER = Path("preferanser.toml")
@@ -17,10 +19,6 @@ EKSEMPEL = Path("eksempel-preferanser.toml")
 # API-et svarer på flere kall samtidig. Låsen hindrer at to lagringer sjekker versjonen før
 # noen av dem har skrevet. På Windows kan filen heller ikke byttes ut mens den leses
 _las = Lock()
-
-
-class EndretImens(Exception):
-    """Filen er endret siden den ble lest, så lagringen ville overskrevet noe nyere."""
 
 
 def les_preferanser(sti: Path = PREFERANSER, reserve: Path = EKSEMPEL) -> dict:

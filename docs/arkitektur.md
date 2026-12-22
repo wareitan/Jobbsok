@@ -10,7 +10,7 @@
 7. **API** (`api.py`): FastAPI-app som serverer de rangerte jobbene og nettsiden.
 8. **Nettside** (`frontend/`): tre sider som deler `felles.js` og `stil.css`.
    - **Jobber** (`index.html`, `app.js`): henter `GET /jobber` og `GET /kilder` én gang. Søk, sortering og valg av kilde og type skjer i nettleseren. Nye jobber merkes med «Ny i ditt søk».
-   - **Mine søknader** (`soknader.html`, `soknader.js`): viser lagrede søknader og sender endringer til API-et. Notatet sendes mens du skriver, og fristen når du går ut av feltet.
+   - **Mine søknader** (`soknader.html`, `soknader.js`): viser lagrede søknader og sender endringer til API-et. Notatet sendes mens du skriver, og fristen når du går ut av feltet. Søknadene hentes på nytt når fanen blir aktiv.
    - **Preferanser** (`preferanser.html`, `preferanser.js`): skjema for steder, ord og poeng. Etter hver lagring hentes `GET /jobber` og `GET /kilder` på nytt, så listen ved siden av viser virkningen. Skjemaet hentes på nytt når fanen blir aktiv.
 
 Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer og sletter søknader i `data/soknader.db`. API-et bruker den i endepunktene under `/soknader`, og «Mine søknader» bruker endepunktene.
@@ -19,7 +19,7 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 
 **Nytt i søket:** En jobb er sett når minst halve tittelen har vært på skjermen på Jobber. Jobber lenger ned på siden, bak «Vis flere» eller i forhåndsvisningen i Preferanser teller ikke. Merket står ut besøket og er borte neste gang. Første gang en kilde svarer, er alt den har utgangspunktet, og ingenting merkes.
 
-**To faner:** `GET /preferanser` gir en versjon, som er en sjekksum av hele filen. `PUT /preferanser` må sende den tilbake. Er filen endret i mellomtiden, blir svaret 409, og ingenting skrives. Siden slutter da å lagre og sier fra, og det du har skrevet, blir stående til du selv velger å forkaste det.
+**To faner:** `GET /preferanser` gir en versjon, som er en sjekksum av hele filen. `PUT /preferanser` må sende den tilbake. Er filen endret i mellomtiden, blir svaret 409, og ingenting skrives. Siden slutter da å lagre og sier fra, og det du har skrevet, blir stående til du selv velger å forkaste det. «Mine søknader» virker likt, men med én versjon per søknad: en sjekksum av status, notat og frist.
 
 ## Valg og avveininger
 | Valg | Hvorfor | Ulempe |
@@ -71,8 +71,12 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | Notater lagres mens du skriver | Ingen knapp å glemme. Siden sier hva som er lagret, og først når API-et har svart. Ved feil blir teksten stående, og nettleseren spør før siden lukkes | Flere kall til API-et, og ingen angreknapp |
 | Fristen lagres når du går ut av feltet | Datofeltet er innom andre gyldige datoer mens du taster. 10.03.2028 blir til 01.01.2028 før det nye året er skrevet | En ny frist er ikke lagret før du går videre. Nettleseren spør før siden lukkes |
 | Fristen har sin egen feilmelding under feltet | Feilen blir stående når et notat lagres, og skjermlesere leser den sammen med feltet | To steder med beskjeder per søknad |
-| Nettlesertester i egen mappe og egen jobb | De finner feil som testene av API-et ikke ser. Vanlig `pytest` er like rask og krever ikke nettleser | Må startes for seg. De dekker «Mine søknader», faner, konflikter og unntak på Preferanser, og nye jobber og beskjeder på Jobber, ikke hele nettsiden |
-| Én endring om gangen per søknad | Et tregt svar kan ikke overskrive en nyere endring | Åpne faner med søknader oppdaterer ikke hverandre. Siste endring av et felt vinner |
+| Nettlesertester i egen mappe og egen jobb | De finner feil som testene av API-et ikke ser. Vanlig `pytest` er like rask og krever ikke nettleser | Må startes for seg. De dekker «Mine søknader», faner og konflikter der og på Preferanser, og nye jobber, typer og beskjeder på Jobber, ikke hele nettsiden |
+| Én endring om gangen per søknad | Et tregt svar kan ikke overskrive en nyere endring | En treg lagring holder igjen den neste |
+| Hver søknad har en versjon, og `PATCH` må sende den | Et gammelt notat i en glemt fane kan ikke overskrive et nytt. Samme mønster som i Preferanser, så det er bare én måte å gjøre det på | Endres status i én fane og notatet i en annen, blir det konflikt, selv om begge kunne vært beholdt. `DELETE` sjekker ikke versjonen |
+| Versjonen regnes ut fra innholdet, i stedet for en teller i databasen | Databaser som finnes fra før, trenger ingen ny kolonne. Endres noe fram og tilbake, er det heller ingen konflikt | Må regnes ut på nytt for hver søknad som hentes |
+| Lagringen låser databasen før den leser versjonen | Ellers kunne to lagringer sjekket samme versjon, og begge skrevet | Lagringer må vente på hverandre. Med én bruker merkes det ikke |
+| Bare feltene byttes ut når en søknad er endret i en annen fane | Fokus og plassen på skjermen blir stående | Mer kode enn å lage raden på nytt |
 | Raden flyttes når ny frist er lagret og du har forlatt raden | Den hopper ikke mens du skriver. Bare den ene raden flyttes, og ingen lages på nytt, så fokus, tekst og beskjeder blir stående | Listen kan være feil sortert så lenge du står i raden |
 | Frister som er ute, står nederst på siden | De haster ikke, så de som kan søkes på, kommer først | Annen rekkefølge enn i `GET /soknader`, der den eldste fristen kommer først |
 | Sette jobber huskes i nettleseren (`localStorage`) | Bare nettsiden trenger dem, og API-et slipper en ny tabell. Går de tapt, begynner merkingen bare på nytt | Hver nettleser husker for seg, og `localhost` og `127.0.0.1` regnes som to ulike sider. Id-ene slettes ikke, så listen vokser sakte |
