@@ -23,6 +23,10 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 
 **Ikke laget ennå:** filter på stillingsprosent. `maks_stillingsprosent` i eksempelfilen har derfor ingen virkning.
 
+## Veien videre
+1. **Mine søknader:** lagre jobber og følg dem fra lagret til svar, med SQLite og nye endepunkter i API-et
+2. **Preferanseside:** endre steder, ord og poeng i nettleseren i stedet for i en fil
+
 ## Datakilder
 | Kilde | Data | Grunnlag |
 |---|---|---|
