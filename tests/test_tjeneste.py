@@ -7,7 +7,7 @@ import pytest
 
 from jobbsok import __main__ as kommandolinje
 from jobbsok import tjeneste
-from jobbsok.kilder import Ufullstendig, finn, nav, tihlde
+from jobbsok.kilder import Ufullstendig, finn, jobbnorge, nav, tihlde
 from jobbsok.modell import Jobb
 from jobbsok.rangering import RangertJobb
 from jobbsok.tjeneste import (
@@ -122,7 +122,7 @@ def test_kilde_som_feiler_stopper_ikke_resten(caplog):
 
 
 def test_demodata_er_av_som_standard():
-    assert velg_kilder({}) == [nav, tihlde]
+    assert velg_kilder({}) == [nav, tihlde, jobbnorge]
 
 
 def test_velger_kilder_fra_preferansene():

@@ -24,16 +24,18 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 ## Valg og avveininger
 | Valg | Hvorfor | Ulempe |
 |---|---|---|
-| Én modul per kilde | Kildene har ulike formater og regler. En ny kilde krever bare en modul med `hent()` og en linje i `KILDER` | Litt lik kode i `nav.py` og `tihlde.py` |
+| Én modul per kilde | Kildene har ulike formater og regler. En ny kilde krever bare en modul med `hent()` og en linje i `KILDER` | Litt lik kode i `nav.py`, `tihlde.py` og `jobbnorge.py` |
 | En kilde som feiler, stopper ikke resten | Noen jobber er bedre enn ingen | Listen kan være ufullstendig. Nettsiden sier fra, mens kommandolinjen bare logger det |
-| Feil mellomlagres også: 2 minutter for NAV, 1 time for TIHLDE | En kilde som er nede, kalles ikke på nytt ved hvert kall, og TIHLDE hentes aldri oftere enn vi har lovet | Et kort nettbrudd kan skjule TIHLDE i en time. En omstart nullstiller ventetiden |
+| Feil mellomlagres også: 2 minutter for NAV, 1 time for TIHLDE og Jobbnorge | En kilde som er nede, kalles ikke på nytt ved hvert kall, og TIHLDE hentes aldri oftere enn vi har lovet | Et kort nettbrudd kan skjule TIHLDE og Jobbnorge i en time. En omstart nullstiller ventetiden |
+| Jobbnorge hentes for hele landet i ett kall | `hent()` slipper å kjenne preferansene, så et nytt sted virker uten ny henting | Svaret er på rundt 2 MB, og det meste filtreres bort |
+| Nye kilder står sist i `kilder` | Den første beholdes ved duplikater, så lagrede søknader kjennes igjen | En jobb som finnes hos både NAV og Jobbnorge, lenker til NAV |
 | Gamle annonser vises ikke når en ny henting feiler | De kan være inaktive, og NAV krever at slike fjernes | Jobbene fra kilden er borte til den svarer igjen |
 | Eget `GET /kilder` for status | `GET /jobber` er fortsatt en ren liste. Begge bruker samme mellomlager, så kildene hentes bare én gang | Nettsiden gjør ett kall til |
-| Duplikat krever lik arbeidsgiver, tittel og sted | Bedre med et duplikat for mye enn å miste en ekte jobb | Små skrivefeil gir duplikater. «Oslo, Trondheim» sammenlignes som «Oslo», fordi bare første sted brukes |
+| Duplikat krever lik arbeidsgiver, tittel og sted | Bedre med et duplikat for mye enn å miste en ekte jobb | Små skrivefeil gir duplikater. NAV skriver NTNU på engelsk i engelske annonser og Jobbnorge på norsk, så de vises to ganger. «Oslo, Trondheim» sammenlignes som «Oslo», fordi bare første sted brukes |
 | Ulike årstall i tittelen er ulike jobber | «Sommerjobb 2027» og «Sommerjobb 2028» har hver sin frist | «Sommerjobb» slås sammen med «Sommerjobb 2027», men står for seg når begge årstallene finnes, fordi vi ikke vet hvilken den er |
 | Jobber uten arbeidsgiver slås ikke sammen | Tittel og sted er ikke nok til å vite at to jobber er like | Kan gi duplikater |
 | Filteret kjører før duplikatfjerningen | Ellers kan «Oslo» fortrenge «Oslo, Trondheim» og så bli filtrert bort, slik at jobben forsvinner | Rekkefølgen er viktig, og en test passer på den |
-| Første forekomst beholdes, men kan få fristen fra et duplikat | Id-en endres ikke, så en lagret søknad kjennes igjen. NAV oppgir ikke frist, og uten dette forsvant fristen fra TIHLDE | Er kildene uenige om fristen, vinner den som står først i `kilder` |
+| Første forekomst beholdes, men kan få fristen fra et duplikat | Id-en endres ikke, så en lagret søknad kjennes igjen. NAV oppgir ikke frist, og uten dette forsvant fristen fra TIHLDE og Jobbnorge | Er kildene uenige om fristen, vinner den som står først i `kilder` |
 | Poeng ut fra ord i tittelen | Lett å forklare: hver jobb viser hvilke ord som ga poeng | En god jobb med en uvanlig tittel får få poeng |
 | Ord på tre bokstaver eller færre må stå alene, lengre ord kan være del av et ord | «IT» skal ikke treffe «kvalitet», men «senior» må treffe «seniorrådgiver». I 4187 NAV-annonser (desember 2026) ville «IT» som del av ord skjult 355 jobber. Som helt ord skjuler det 24 | «kok» skjuler ikke lenger «kokk», så da må hele ordet skrives |
 | 0 poeng er et unntak | «Veileder» fikk minus for «leder» i 55 av de samme annonsene. Med `veileder = 0` ble alle rettet, og ingen andre fikk nye poeng. Skjemaet og API-et trengte ingen nye felter | At 0 har en egen betydning, må forklares. Hvert unntak må skrives inn |

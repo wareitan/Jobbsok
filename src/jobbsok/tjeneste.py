@@ -16,7 +16,7 @@ import httpx
 
 from jobbsok.duplikater import fjern_duplikater
 from jobbsok.filter import filtrer
-from jobbsok.kilder import Ufullstendig, finn, nav, tihlde
+from jobbsok.kilder import Ufullstendig, finn, jobbnorge, nav, tihlde
 from jobbsok.modell import Jobb
 from jobbsok.rangering import RangertJobb, ranger
 
@@ -24,9 +24,15 @@ logger = logging.getLogger(__name__)
 
 # Hver kilde er en modul med funksjonen hent() -> list[Jobb]. Se kilder/__init__.py.
 # Nøklene er navnene som brukes i `kilder` i preferansene.
-KILDER: dict[str, ModuleType] = {"nav": nav, "tihlde": tihlde, "finn-demo": finn}
-# Brukes når preferansene ikke sier noe. Demodata må slås på med vilje
-STANDARDKILDER = ("nav", "tihlde")
+KILDER: dict[str, ModuleType] = {
+    "nav": nav,
+    "tihlde": tihlde,
+    "jobbnorge": jobbnorge,
+    "finn-demo": finn,
+}
+# Brukes når preferansene ikke sier noe. Demodata må slås på med vilje.
+# Den første beholdes ved duplikater, så nye kilder står sist. Da endres ikke id-ene som er lagret
+STANDARDKILDER = ("nav", "tihlde", "jobbnorge")
 
 # Hvor lenge vi venter før kilden kalles igjen, i sekunder. En kilde kan ha sine egne verdier
 LEVETID = 15 * 60

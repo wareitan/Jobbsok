@@ -21,7 +21,7 @@ Et lite verktøy som henter studentjobber fra flere norske jobbsider, filtrerer 
 Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og linjeforeningenes jobbsider hver dag. Dette prosjektet samler annonsene på ett sted og sorterer bort det som ikke passer.
 
 ## Funksjoner
-- Henter annonser fra NAV og TIHLDE, med én modul per kilde
+- Henter annonser fra NAV, TIHLDE og Jobbnorge, med én modul per kilde
 - Demokilde for FINN med oppdiktede annonser
 - Slår sammen duplikater på tvers av kilder, og beholder fristen hvis bare én av dem har den
 - Filtrerer på sted og ord i tittelen
@@ -39,6 +39,7 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 |---|---|---|
 | NAV | Ekte | [Offentlig stillingsfeed](https://navikt.github.io/pam-stilling-feed/) med egne [vilkår](https://arbeidsplassen.nav.no/vilkar-api). Bare annonser som er lagt ut eller endret de siste 7 dagene, kommer med |
 | TIHLDE | Ekte | [Åpent API](https://github.com/TIHLDE/Photon/blob/main/apps/api/src/routes/job/list.ts) uten nøkkel. Jeg har ingen egen avtale, så det hentes høyst én gang i timen mens API-et kjører, også etter en feil, og bare til lokal bruk |
+| Jobbnorge | Ekte | [Åpent API](https://publicapi.jobbnorge.no/swagger/index.html) uten nøkkel, kalt «Jobbnorge Public API». Jeg har ikke funnet egne vilkår for det, så det hentes like sjelden som TIHLDE, og bare til lokal bruk |
 | FINN | **Demo** (av som standard) | [Brukervilkårene](https://www.finn.no/vilkar/brukervilkar-finn) forbyr automatisk henting uten skriftlig samtykke. Kilden `finn-demo` er fire oppdiktede annonser |
 
 Velg kilder med `kilder` i `preferanser.toml`.
@@ -49,7 +50,7 @@ Testene bruker bare fiktive annonser.
 Se [docs/arkitektur.md](docs/arkitektur.md).
 
 ```
-kilder (nav, tihlde, finn-demo) → filter → duplikatfjerning → rangering → kommandolinje og API → nettside
+kilder (nav, tihlde, jobbnorge, finn-demo) → filter → duplikatfjerning → rangering → kommandolinje og API → nettside
 ```
 
 ## Kom i gang
@@ -150,6 +151,6 @@ Jeg har brukt dette prosjektet til å lære hvordan man styrer et AI-verktøy gj
 - **Sjekk vilkårene før du henter data.** FINN forbyr automatisk henting uten samtykke, så den kilden er demodata. TIHLDE har et åpent API, men et åpent API er ikke det samme som en avtale. Derfor hentes det sjelden og bare til lokal bruk.
 - **Ekte data er rotete.** Stedsfilteret krevde først nøyaktig «Trondheim», og mistet en studentjobb på «Gløshaugen, Dragvoll». Testene var grønne, og feilen ble først synlig med ekte annonser.
 - **Les hvordan et API virker.** NAV leverer en logg over endringer, ikke en liste over ledige jobber. Samme annonse kan komme flere ganger, og de eldste kommer først. Stopper man for tidlig, mangler de nyeste.
-- **Et felles format gjør det lett å utvide.** Alle kildene returnerer `Jobb`-objekter, så TIHLDE kunne legges til uten å endre duplikatfjerningen, rangeringen eller API-et.
-- **Én kilde skal ikke stoppe resten.** Er NAV nede, vises fortsatt jobbene fra TIHLDE, og nettsiden sier at NAV mangler. Først ga en feil bare en tom liste. Da så det ut som om det ikke fantes jobber, og kilden ble kalt på nytt hver gang.
+- **Et felles format gjør det lett å utvide.** Alle kildene returnerer `Jobb`-objekter, så TIHLDE og Jobbnorge kunne legges til uten å endre duplikatfjerningen, rangeringen eller API-et.
+- **Én kilde skal ikke stoppe resten.** Er NAV nede, vises fortsatt jobbene fra de andre kildene, og nettsiden sier at NAV mangler. Først ga en feil bare en tom liste. Da så det ut som om det ikke fantes jobber, og kilden ble kalt på nytt hver gang.
 - **Noen feil finnes bare i nettleseren.** Et datofelt er innom andre gyldige datoer mens du taster. Tok man en pause etter dag og måned, ble feil frist lagret, selv om alle testene av API-et var grønne. Nå taster egne nettlesertester datoen slik en bruker gjør.

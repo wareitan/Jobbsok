@@ -3,7 +3,7 @@
 // Annonsene er skrevet av andre. All tekst settes derfor inn med textContent, aldri
 // som HTML. Da vises <script> i en tittel som vanlig tekst i stedet for å kjøre.
 
-const KILDENAVN = { nav: "NAV", tihlde: "TIHLDE", "finn-demo": "FINN-demo" };
+const KILDENAVN = { nav: "NAV", tihlde: "TIHLDE", jobbnorge: "Jobbnorge", "finn-demo": "FINN-demo" };
 
 const el = (id) => document.getElementById(id);
 const kildenavn = (kilde) => KILDENAVN[kilde] ?? kilde;

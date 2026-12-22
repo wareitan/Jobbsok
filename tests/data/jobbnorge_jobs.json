@@ -1,0 +1,55 @@
+{
+  "jobs": [
+    {
+      "id": 1001,
+      "jobScope": "Heltid",
+      "jobDuration": "Sesong",
+      "deadline": "31.01.2027",
+      "employer": "Eksempel universitet",
+      "employerID": 1,
+      "regardDepartmentAsEmployer": false,
+      "department": "Institutt for eksempler",
+      "title": " Sommerjobb som \u00a0utvikler ",
+      "summary": "Denne annonsen er fiktiv og finnes bare for testene.",
+      "link": "https://www.jobbnorge.no/ledige-stillinger/stilling/1001",
+      "locations": [
+        {
+          "address": "Eksempelveien 1",
+          "area": "Trondheim",
+          "municipality": "Trondheim",
+          "county": "Trøndelag",
+          "isDomestic": true,
+          "isPrimary": true,
+          "zipCode": "0000"
+        }
+      ],
+      "publicationDate": "22.12.2026"
+    },
+    {
+      "id": 1002,
+      "jobScope": "Deltid",
+      "jobDuration": "Ekstrahjelp",
+      "deadline": "Løpende",
+      "employer": "Fiktivt Rekrutteringsbyrå",
+      "employerID": 2,
+      "regardDepartmentAsEmployer": true,
+      "department": "Fiktiv Kunde ",
+      "title": "Studentmedarbeider",
+      "summary": "Fiktiv annonse",
+      "link": "https://www.jobbnorge.no/ledige-stillinger/stilling/1002",
+      "locations": [
+        { "municipality": "Oslo", "isDomestic": true, "isPrimary": true },
+        { "municipality": "Tromsø - Romsa", "isDomestic": true, "isPrimary": false },
+        { "municipality": "Oslo", "isDomestic": true, "isPrimary": false }
+      ],
+      "publicationDate": "21.12.2026"
+    },
+    {
+      "id": 1003,
+      "deadline": "15.01.2027",
+      "employer": "Eksempel AS",
+      "title": "Internship i utlandet",
+      "locations": [{ "address": "Eksempelgata 2", "isDomestic": false, "isPrimary": true }]
+    }
+  ]
+}
