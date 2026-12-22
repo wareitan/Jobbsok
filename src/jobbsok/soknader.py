@@ -10,11 +10,13 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from typing import Literal, get_args
 
 from jobbsok.modell import Jobb
 
 DATABASE = Path("data/soknader.db")
-STATUSER = ("lagret", "søkt", "intervju", "tilbud", "avslag")
+Status = Literal["lagret", "søkt", "intervju", "tilbud", "avslag"]
+STATUSER = get_args(Status)
 
 _TABELL = """
 CREATE TABLE IF NOT EXISTS soknader (
@@ -55,8 +57,11 @@ def _koble_til(sti: Path) -> Iterator[sqlite3.Connection]:
         yield kobling
 
 
-def _sjekk_frist(frist: str) -> None:
-    """Fristen lagres som tekst, og sorteres bare riktig når formatet er ÅÅÅÅ-MM-DD."""
+def sjekk_frist(frist: str) -> str:
+    """Gir fristen tilbake uendret, eller ValueError hvis formatet ikke er ÅÅÅÅ-MM-DD.
+
+    Fristen lagres som tekst, og sorteres bare riktig i dette formatet.
+    """
     try:
         # fromisoformat godtar også "20270115", så vi sjekker at teksten er uendret
         gyldig = date.fromisoformat(frist).isoformat() == frist
@@ -64,6 +69,7 @@ def _sjekk_frist(frist: str) -> None:
         gyldig = False
     if not gyldig:
         raise ValueError(f"Ugyldig frist {frist!r}. Bruk ÅÅÅÅ-MM-DD")
+    return frist
 
 
 def lagre(jobb: Jobb, sti: Path = DATABASE) -> bool:
@@ -72,7 +78,7 @@ def lagre(jobb: Jobb, sti: Path = DATABASE) -> bool:
     En jobb som er lagret fra før, røres ikke, så status og notat går ikke tapt.
     """
     if jobb.frist is not None:
-        _sjekk_frist(jobb.frist)
+        sjekk_frist(jobb.frist)
     with _koble_til(sti) as kobling:
         resultat = kobling.execute(
             """
@@ -118,7 +124,7 @@ def endre(
     if status is not None and status not in STATUSER:
         raise ValueError(f"Ugyldig status {status!r}. Velg blant: {', '.join(STATUSER)}")
     if frist:
-        _sjekk_frist(frist)
+        sjekk_frist(frist)
     with _koble_til(sti) as kobling:
         # COALESCE beholder den gamle verdien når den nye er NULL.
         # NULLIF gjør tom frist om til NULL, altså «ukjent»

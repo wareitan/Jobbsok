@@ -14,11 +14,12 @@ def lag_rangert(id_: str, tittel: str, poeng: int) -> RangertJobb:
 
 
 @pytest.fixture
-def klient(monkeypatch) -> TestClient:
-    """API-et med to faste jobber i stedet for ekte kilder."""
+def klient(monkeypatch, tmp_path) -> TestClient:
+    """API-et med to faste jobber og en midlertidig database."""
     jobber = [lag_rangert("1", "Utvikler", 4), lag_rangert("2", "Kokk", 0)]
     monkeypatch.setattr(api, "les_preferanser", lambda: {})
     monkeypatch.setattr(api, "finn_jobber", lambda _: jobber)
+    monkeypatch.setattr(api, "DATABASE", tmp_path / "test.db")
     return TestClient(api.app)
 
 
@@ -74,3 +75,134 @@ def test_alle_filene_nettsiden_bruker_finnes(klient):
     assert {"app.js", "stil.css", "brygger.svg", "dm-sans-400.ttf"} <= set(filer)
     for fil in filer:
         assert klient.get(f"/{fil}").status_code == 200, fil
+
+
+LAGRET = {
+    "id": "nav-1",
+    "kilde": "nav",
+    "tittel": "Utvikler",
+    "arbeidsgiver": "Firma",
+    "url": "https://example.com/1",
+    "frist": None,
+    "status": "lagret",
+    "notat": "",
+}
+
+
+def test_ingen_soknader_gir_tom_liste(klient):
+    svar = klient.get("/soknader")
+    assert svar.status_code == 200
+    assert svar.json() == []
+
+
+def test_lagre_soknad(klient):
+    svar = klient.post("/soknader", json={"id": "nav-1"})
+    assert svar.status_code == 201
+    assert svar.json() == LAGRET
+    assert klient.get("/soknader").json() == [LAGRET]
+
+
+def test_dobbel_lagring_gir_409_og_beholder_notatet(klient):
+    klient.post("/soknader", json={"id": "nav-1"})
+    klient.patch("/soknader/nav-1", json={"notat": "Ring Kari"})
+
+    svar = klient.post("/soknader", json={"id": "nav-1"})
+
+    assert svar.status_code == 409
+    assert svar.json() == {"detail": "Jobben er lagret fra før"}
+    assert klient.get("/soknader").json() == [LAGRET | {"notat": "Ring Kari"}]
+
+
+def test_ukjent_jobb_kan_ikke_lagres(klient):
+    svar = klient.post("/soknader", json={"id": "nav-999"})
+    assert svar.status_code == 404
+    assert klient.get("/soknader").json() == []
+
+
+@pytest.mark.parametrize("data", [{}, {"id": None}, {"id": "nav-1", "tittel": "Min egen"}])
+def test_ugyldig_ny_soknad_gir_422(klient, data):
+    assert klient.post("/soknader", json=data).status_code == 422
+    assert klient.get("/soknader").json() == []
+
+
+def test_endre_bare_feltene_som_sendes(klient):
+    klient.post("/soknader", json={"id": "nav-1"})
+    klient.patch("/soknader/nav-1", json={"notat": "Ring Kari", "frist": "2027-01-15"})
+
+    svar = klient.patch("/soknader/nav-1", json={"status": "søkt"})
+
+    assert svar.status_code == 200
+    forventet = LAGRET | {"status": "søkt", "notat": "Ring Kari", "frist": "2027-01-15"}
+    assert svar.json() == forventet
+    assert klient.get("/soknader").json() == [forventet]
+
+
+def test_null_fjerner_fristen(klient):
+    klient.post("/soknader", json={"id": "nav-1"})
+    klient.patch("/soknader/nav-1", json={"frist": "2027-01-15"})
+
+    svar = klient.patch("/soknader/nav-1", json={"frist": None})
+
+    assert svar.status_code == 200
+    assert svar.json()["frist"] is None
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"status": "ukjent"},
+        {"status": None},
+        {"notat": None},
+        {"notat": 5},
+        {"frist": "15.01.2027"},
+        {"frist": ""},
+        {"tittel": "Min egen"},
+        # Ett gyldig felt skal ikke lagres når et annet er ugyldig
+        {"notat": "Hei", "status": "ukjent"},
+    ],
+)
+def test_ugyldig_endring_gir_422_og_endrer_ingenting(klient, data):
+    klient.post("/soknader", json={"id": "nav-1"})
+
+    assert klient.patch("/soknader/nav-1", json=data).status_code == 422
+
+    assert klient.get("/soknader").json() == [LAGRET]
+
+
+def test_slett_soknad(klient):
+    klient.post("/soknader", json={"id": "nav-1"})
+    klient.post("/soknader", json={"id": "nav-2"})
+
+    svar = klient.delete("/soknader/nav-1")
+
+    assert svar.status_code == 204
+    assert svar.content == b""
+    assert [s["id"] for s in klient.get("/soknader").json()] == ["nav-2"]
+
+
+def test_ukjent_soknad_gir_404(klient):
+    for svar in (
+        klient.patch("/soknader/nav-1", json={"status": "søkt"}),
+        klient.delete("/soknader/nav-1"),
+    ):
+        assert svar.status_code == 404
+        assert svar.json() == {"detail": "Fant ikke søknaden"}
+
+
+def test_soknaden_finnes_selv_om_annonsen_er_borte(klient, monkeypatch):
+    klient.post("/soknader", json={"id": "nav-1"})
+    monkeypatch.setattr(api, "finn_jobber", lambda _: [])
+
+    assert klient.get("/soknader").json() == [LAGRET]
+    assert klient.patch("/soknader/nav-1", json={"status": "avslag"}).status_code == 200
+    assert klient.delete("/soknader/nav-1").status_code == 204
+
+
+def test_kilde_med_bindestrek_i_navnet(klient, monkeypatch):
+    jobb = Jobb("finn-demo", "a-1", "Utvikler", "Firma", "Trondheim", "https://example.com")
+    monkeypatch.setattr(api, "finn_jobber", lambda _: [RangertJobb(jobb, 0, {})])
+
+    assert klient.post("/soknader", json={"id": "finn-demo-a-1"}).status_code == 201
+    svar = klient.patch("/soknader/finn-demo-a-1", json={"status": "søkt"})
+
+    assert (svar.json()["id"], svar.json()["status"]) == ("finn-demo-a-1", "søkt")

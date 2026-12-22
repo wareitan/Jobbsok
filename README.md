@@ -20,11 +20,12 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 - Mellomlagrer annonsene, så ikke hvert API-kall går på nettet
 - Nettside med søk, sortering og valg av kilde. Virker på mobil og i mørkt tema
 - Kommandolinje og REST-API
+- Lagrer søknader med status, notat og frist, foreløpig bare gjennom API-et
 
 **Ikke laget ennå:** filter på stillingsprosent. `maks_stillingsprosent` i eksempelfilen har derfor ingen virkning.
 
 ## Veien videre
-1. **Mine søknader:** lagre jobber og følg dem fra lagret til svar, med SQLite og nye endepunkter i API-et
+1. **Mine søknader:** en egen side der du lagrer jobber og følger dem fra lagret til svar. Databasen og endepunktene er på plass
 2. **Preferanseside:** endre steder, ord og poeng i nettleseren i stedet for i en fil
 
 ## Datakilder
@@ -64,7 +65,13 @@ uvicorn jobbsok.api:app
 - `/`: nettsiden
 - `GET /jobber`: alle jobbene som passer, de beste først
 - `GET /jobber/{id}`: én jobb, for eksempel `/jobber/nav-123`
+- `GET /soknader`: søknadene dine, nærmeste frist først
+- `POST /soknader`: lagre en jobb, for eksempel `{"id": "nav-123"}`
+- `PATCH /soknader/{id}`: endre status, notat eller frist
+- `DELETE /soknader/{id}`: slett en søknad
 - `/docs`: interaktiv dokumentasjon
+
+Søknadene ligger i `data/soknader.db` på din egen maskin. API-et har ingen innlogging, så det skal bare kjøre lokalt.
 
 Kjør testene:
 ```bash
@@ -72,7 +79,7 @@ pytest
 ```
 
 ## Teknologi
-Python 3.12, httpx, FastAPI, pytest, Ruff og GitHub Actions. Nettsiden er vanlig HTML, CSS og JavaScript. Skrifttypen er [DM Sans](src/jobbsok/frontend/dm-sans-lisens.txt).
+Python 3.12, httpx, FastAPI, SQLite, pytest, Ruff og GitHub Actions. Nettsiden er vanlig HTML, CSS og JavaScript. Skrifttypen er [DM Sans](src/jobbsok/frontend/dm-sans-lisens.txt).
 
 ## Bruk av AI
 Jeg har brukt dette prosjektet til å lære hvordan man styrer et AI-verktøy gjennom et helt utviklingsløp, fra idé til testet kode på GitHub. Claude Code skrev koden, mens jeg hadde rollen som produkteier:

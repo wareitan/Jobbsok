@@ -10,7 +10,7 @@
 7. **API** (`api.py`): FastAPI-app som serverer de rangerte jobbene og nettsiden.
 8. **Nettside** (`frontend/`): henter `GET /jobber` én gang. Søk, sortering og kildevalg skjer i nettleseren.
 
-Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer og sletter søknader i `data/soknader.db`. API-et og nettsiden bruker den ikke ennå.
+Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer og sletter søknader i `data/soknader.db`. API-et bruker den i endepunktene under `/soknader`. Nettsiden bruker dem ikke ennå.
 
 ## Valg og avveininger
 | Valg | Hvorfor | Ulempe |
@@ -25,6 +25,10 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | Søknader i SQLite | Notater og status finnes bare hos brukeren og må overleve en omstart. `sqlite3` følger med Python og krever ingen server | Databasen ligger bare på én maskin, uten sikkerhetskopi. Nye kolonner må legges inn i gamle databaser for hånd |
 | Kilde og jobb-id er nøkkelen til en søknad | Samme annonse kan ikke lagres to ganger, og to kilder kan ha lik id | Ligger jobben på to kilder, kan den lagres én gang fra hver |
 | Bare tittel, arbeidsgiver, lenke og frist lagres fra annonsen | Nok til å kjenne igjen jobben når annonsen er borte. Annonsetekst og kontaktpersoner trengs ikke | Resten av annonsen er tapt når den fjernes. Feltene oppdateres ikke hvis annonsen endres |
+| `POST /soknader` tar bare imot id-en til jobben | API-et henter tittel, arbeidsgiver og lenke selv, så ingen kan sende inn egne verdier | Bare jobber som ligger i `/jobber` akkurat nå, kan lagres |
+| `PATCH` endrer bare feltene som sendes | En ny status sletter ikke notatet | Fristen fjernes med `null`, mens notatet tømmes med tom tekst |
+| Ukjente felter gir 422 | En skrivefeil blir oppdaget i stedet for oversett | Nettsiden må sende nøyaktig de feltene API-et kjenner |
+| Ingen innlogging | Én bruker på egen maskin trenger det ikke | API-et må bare kjøre lokalt. Alle som når det, kan lese og endre notatene |
 | Preferanser i TOML | Lett å lese og skrive, tillater kommentarer og støttes av Python uten ekstra pakker | Må redigeres for hånd |
 | Nettside uten rammeverk | Én liste trenger ikke React eller et byggesteg. Filene serveres som de er | Mer kode for hånd hvis siden vokser. JavaScript-koden har ingen automatiske tester |
 | Nettsiden serveres av API-et | Samme adresse, så CORS trengs ikke, og alt startes med én kommando | Nettside og API må kjøre sammen |
