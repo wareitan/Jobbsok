@@ -103,8 +103,10 @@ async function lagre(jobb) {
       lagring.lagret.add(jobb.id); // lagret fra før, for eksempel i en annen fane
     } else {
       console.error(feil);
-      const borte = feil.status === 404;
-      lagring.feil.set(jobb.id, borte ? "Annonsen er borte. Last siden på nytt." : "Ikke lagret. Prøv igjen.");
+      // 404 sier bare at jobben ikke er i GET /jobber nå. Den kan være skjult av
+      // preferansene, borte fra kilden, eller mangle fordi kilden er nede
+      const hvorfor = feil.status === 404 ? "Jobben er ikke i gjeldende søk lenger. Last siden på nytt." : "Prøv igjen.";
+      lagring.feil.set(jobb.id, `Ikke lagret. ${hvorfor}`);
     }
   }
   lagring.underveis.delete(jobb.id);

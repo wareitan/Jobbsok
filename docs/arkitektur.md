@@ -47,8 +47,9 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | Notater lagres mens du skriver | Ingen knapp å glemme. Siden sier hva som er lagret, og først når API-et har svart. Ved feil blir teksten stående, og nettleseren spør før siden lukkes | Flere kall til API-et, og ingen angreknapp |
 | Fristen lagres når du går ut av feltet | Datofeltet er innom andre gyldige datoer mens du taster. 10.03.2028 blir til 01.01.2028 før det nye året er skrevet | En ny frist er ikke lagret før du går videre. Nettleseren spør før siden lukkes |
 | Fristen har sin egen feilmelding under feltet | Feilen blir stående når et notat lagres, og skjermlesere leser den sammen med feltet | To steder med beskjeder per søknad |
-| Nettlesertester i egen mappe og egen jobb | De finner feil som testene av API-et ikke ser. Vanlig `pytest` er like rask og krever ikke nettleser | Må startes for seg. De dekker fristen, notatet og kildevarselet, ikke hele nettsiden |
+| Nettlesertester i egen mappe og egen jobb | De finner feil som testene av API-et ikke ser. Vanlig `pytest` er like rask og krever ikke nettleser | Må startes for seg. De dekker «Mine søknader» og beskjedene på Jobber, ikke hele nettsiden |
 | Én endring om gangen per søknad | Et tregt svar kan ikke overskrive en nyere endring | Åpne faner oppdaterer ikke hverandre. Siste endring vinner |
+| Raden flyttes når ny frist er lagret og du har forlatt raden | Den hopper ikke mens du skriver. Bare den ene raden flyttes, og ingen lages på nytt, så fokus, tekst og beskjeder blir stående | Listen kan være feil sortert så lenge du står i raden |
 | Frister som er ute, står nederst på siden | De haster ikke, så de som kan søkes på, kommer først | Annen rekkefølge enn i `GET /soknader`, der den eldste fristen kommer først |
 | Annonsetekst settes inn med `textContent` | Annonsene er skrevet av andre, og HTML i en tittel skal ikke kunne kjøre kode | Formatering i titler vises som vanlig tekst |
 | Demodata for FINN | Vilkårene tillater ikke automatisk henting | Ingen ekte FINN-jobber |

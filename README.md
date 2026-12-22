@@ -23,7 +23,7 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 - Sier fra på nettsiden når en kilde ikke svarer eller listen er ufullstendig
 - Nettside med søk, sortering og valg av kilde. Virker på mobil og i mørkt tema
 - Kommandolinje og REST-API
-- «Mine søknader»: lagre jobber og følg dem med status, frist og notat, også etter at annonsen er borte
+- «Mine søknader»: lagre jobber og følg dem med status, frist og notat, også etter at annonsen er borte. Nærmeste frist står øverst
 - «Preferanser»: endre steder, ord og poeng i nettleseren, og se med en gang hvordan listen blir
 
 **Ikke laget ennå:** filter på stillingsprosent. `maks_stillingsprosent` i eksempelfilen har derfor ingen virkning.

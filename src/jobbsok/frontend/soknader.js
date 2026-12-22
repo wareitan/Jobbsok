@@ -7,8 +7,11 @@
 const STATUSER = { lagret: "Lagret", søkt: "Søkt", intervju: "Intervju", tilbud: "Tilbud", avslag: "Avslag" };
 const SKRIVEPAUSE = 800; // millisekunder uten tasting før notatet lagres
 
-// For hver rad: en funksjon som sier om raden har endringer API-et ikke har bekreftet
-const harUlagret = new Map();
+// For hver rad:
+//   soknad      det API-et sist har bekreftet
+//   plass       kopi av søknaden fra da raden sist ble sortert
+//   harUlagret  funksjon som sier om raden har endringer API-et ikke har bekreftet
+const rader = new Map();
 
 // --- Rekkefølge ---
 
@@ -19,7 +22,39 @@ function fristgruppe({ frist }) {
 }
 
 const etterFrist = (a, b) =>
-  fristgruppe(a) - fristgruppe(b) || (a.frist ?? "").localeCompare(b.frist ?? "");
+  fristgruppe(a) - fristgruppe(b) ||
+  (a.frist ?? "").localeCompare(b.frist ?? "") ||
+  a.tittel.localeCompare(b.tittel, "nb");
+
+let pekerNede = false;
+let sorteringstidtaker;
+
+/** Venter til nettleseren er ferdig med å flytte fokus, så vi vet hvilken rad du står i. */
+function sorterSnart() {
+  clearTimeout(sorteringstidtaker);
+  sorteringstidtaker = setTimeout(sorter);
+}
+
+/** Flytter radene som har fått ny frist, bortsett fra den du står i.
+ *
+ * De lages ikke på nytt, så tekst og beskjeder blir med. De andre radene røres ikke.
+ */
+function sorter() {
+  if (pekerNede) return; // ellers kan knappen du trykker på, flytte seg før du slipper
+  const liste = el("liste");
+  const aktiv = document.activeElement?.closest(".soknad");
+  const topp = aktiv?.getBoundingClientRect().top;
+  for (const [rad, info] of rader) {
+    if (rad === aktiv || info.plass.frist === info.soknad.frist) continue;
+    info.plass = { ...info.soknad };
+    const neste = [...liste.children].find(
+      (annen) => annen !== rad && etterFrist(info.plass, rader.get(annen).plass) < 0,
+    );
+    if (rad.nextElementSibling !== (neste ?? null)) liste.insertBefore(rad, neste ?? null);
+  }
+  // Raden du står i, skal stå stille på skjermen selv om noe over den er flyttet
+  if (aktiv) scrollBy(0, aktiv.getBoundingClientRect().top - topp);
+}
 
 // --- Visning ---
 
@@ -182,6 +217,7 @@ function lagRad(soknad) {
     sender = false;
     const uendret = !("frist" in lagret) && fristErEndret();
     beskjed.textContent = beskrivLagring(lagret) + (uendret ? " Fristen er ikke endret." : "");
+    sorterSnart();
   }
 
   const status = lag("select", "");
@@ -223,7 +259,7 @@ function lagRad(soknad) {
         return;
       }
     }
-    harUlagret.delete(rad);
+    rader.delete(rad);
     rad.remove();
     visAntall();
     el("overskrift").focus();
@@ -234,7 +270,11 @@ function lagRad(soknad) {
   const om = lag("div", "", lagTittel(soknad), lag("p", "hvem", hvem), lagFelt("Notat", notat), beskjed);
   const side = lag("div", "side", lagFelt("Status", status), lag("div", "", lagFelt("Frist", frist), fristfeil, fristknapp), sletting);
   const rad = lag("li", "jobb soknad", hus, om, side);
-  harUlagret.set(rad, () => sender || Object.keys(venter).length > 0 || fristErEndret());
+  rader.set(rad, {
+    soknad,
+    plass: { ...soknad },
+    harUlagret: () => sender || Object.keys(venter).length > 0 || fristErEndret(),
+  });
   return rad;
 }
 
@@ -263,9 +303,20 @@ async function hent() {
   }
 }
 
+el("liste").addEventListener("focusout", sorterSnart);
+window.addEventListener("pointerdown", () => {
+  pekerNede = true;
+});
+for (const slippes of ["pointerup", "pointercancel"]) {
+  window.addEventListener(slippes, () => {
+    pekerNede = false;
+    sorterSnart();
+  });
+}
+
 // Nettleseren spør før siden lukkes hvis noe ikke er lagret
 window.addEventListener("beforeunload", (hendelse) => {
-  if ([...harUlagret.values()].some((sjekk) => sjekk())) hendelse.preventDefault();
+  if ([...rader.values()].some((info) => info.harUlagret())) hendelse.preventDefault();
 });
 
 hent();
