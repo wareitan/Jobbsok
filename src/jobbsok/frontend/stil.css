@@ -134,6 +134,42 @@ textarea { display: block; min-height: 5.5rem; padding-block: .5rem; line-height
 .sletting { display: flex; flex-wrap: wrap; gap: .5rem; }
 .sletting p { flex-basis: 100%; }
 
+/* Preferanser: skjemaet til venstre, og listen det gir til høyre */
+.preferanser { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 2rem 3.5rem; }
+.preferanser > section { position: sticky; top: 1.25rem; }
+.preferanser #antall, #skjema h2 { color: var(--tekst); font-size: 1.25rem; line-height: 1.25; letter-spacing: -.01em; }
+#skjema { display: flex; flex-direction: column; gap: 2rem; --kant: var(--dempet); }
+#skjema h2 + p { margin-block: .25rem .75rem; color: var(--dempet); font-size: .9375rem; }
+#skjema [aria-invalid] { --kant: var(--lenke); box-shadow: 0 0 0 1px var(--kant); }
+#poeng li { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem 44px; gap: .5rem; margin-bottom: .5rem; }
+#min-poeng { width: 5.5rem; }
+.brikker { display: flex; flex-wrap: wrap; gap: .5rem; }
+.brikker li { display: flex; align-items: center; padding-left: .75rem; border-radius: 6px; background: var(--flate); overflow-wrap: anywhere; }
+.brikker button, #poeng button { flex: none; width: 44px; padding: 0; background: transparent; color: var(--tekst); font-size: 1.25rem; font-weight: 400; }
+.brikker button:hover, #poeng button:hover { background: var(--linje); }
+.brikker:not(:empty) + .ny { margin-top: .5rem; }
+.ny { display: flex; gap: .5rem; }
+.ny button { flex: none; }
+/* Følger med nederst, så den synes uansett hva du endrer. I et grid ville den ikke festet seg */
+#beskjed {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  margin-inline: -.25rem; /* dekker kantene på feltene under */
+  padding: .75rem .25rem;
+  border-top: 1px solid var(--linje);
+  background: var(--bunn);
+}
+#beskjed:empty { visibility: hidden; }
+.preferanser .jobb { grid-template-columns: 3.5rem minmax(0, 1fr); }
+.preferanser .jobb h2 { font-size: 1.0625rem; }
+.preferanser .jobb h2 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+#alle { display: flex; align-items: center; min-height: 44px; margin-top: .5rem; color: var(--lenke); font-weight: 700; }
+.skjult { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 /* Lasting, feil og tom liste */
 .laster { pointer-events: none; }
 .laster i { display: block; height: 1rem; border-radius: 4px; background: var(--flate); }
@@ -168,4 +204,6 @@ footer a { color: var(--lenke); }
   .frist b, .frist span { display: inline; }
   .frist > * + *::before { content: " · "; color: var(--dempet); font-weight: 400; }
   .vann label { flex: 1 1 100%; }
+  .preferanser { grid-template-columns: minmax(0, 1fr); }
+  .preferanser > section { position: static; }
 }

@@ -8,11 +8,14 @@
 5. **Rangering** (`rangering.py`): gir poeng for ord i tittelen og forklarer poengsummen.
 6. **Tjeneste** (`tjeneste.py`): kjører hele flyten. Brukes av både kommandolinjen og API-et.
 7. **API** (`api.py`): FastAPI-app som serverer de rangerte jobbene og nettsiden.
-8. **Nettside** (`frontend/`): to sider som deler `felles.js` og `stil.css`.
+8. **Nettside** (`frontend/`): tre sider som deler `felles.js` og `stil.css`.
    - **Jobber** (`index.html`, `app.js`): henter `GET /jobber` én gang. Søk, sortering og kildevalg skjer i nettleseren.
    - **Mine søknader** (`soknader.html`, `soknader.js`): viser lagrede søknader og sender endringer til API-et.
+   - **Preferanser** (`preferanser.html`, `preferanser.js`): skjema for steder, ord og poeng. Etter hver lagring hentes `GET /jobber` på nytt, så listen ved siden av viser virkningen.
 
 Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer og sletter søknader i `data/soknader.db`. API-et bruker den i endepunktene under `/soknader`, og «Mine søknader» bruker endepunktene.
+
+**Preferansene** leses fra `preferanser.toml` ved hvert kall (`konfig.py`), så en endring virker uten omstart. Annonsene hentes ikke på nytt, fordi mellomlageret holder dem slik kildene leverte dem, før filtrering og rangering.
 
 ## Valg og avveininger
 | Valg | Hvorfor | Ulempe |
@@ -31,10 +34,13 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | `PATCH` endrer bare feltene som sendes | En ny status sletter ikke notatet | Fristen fjernes med `null`, mens notatet tømmes med tom tekst |
 | Ukjente felter gir 422 | En skrivefeil blir oppdaget i stedet for oversett | Nettsiden må sende nøyaktig de feltene API-et kjenner |
 | Ingen innlogging | Én bruker på egen maskin trenger det ikke | API-et må bare kjøre lokalt. Alle som når det, kan lese og endre notatene |
-| Preferanser i TOML | Lett å lese og skrive, tillater kommentarer og støttes av Python uten ekstra pakker | Må redigeres for hånd |
+| Preferanser i TOML | Lett å lese og skrive, og tillater kommentarer. Nettsiden, kommandolinjen og en teksteditor bruker samme fil, så det finnes bare én fasit | Python kan bare lese TOML, så lagring krever pakken `tomlkit` |
+| `tomlkit` endrer bare det som er nytt | Kommentarer og innstillinger som ikke er på siden, blir stående | Kommentaren til et ord forsvinner når ordet slettes |
+| `PUT /preferanser` erstatter alt | Skjemaet sendes samlet, og samme kall to ganger gir samme resultat | Er noe halvferdig, venter hele lagringen. Åpne faner kan overskrive hverandre |
+| Tomme ord og like ord gir 422 | Et tomt utelukket ord finnes i alle titler og ville skjult alle jobbene. «IT» og «it» ville gitt poeng to ganger | Feil skrevet rett i filen blir ikke stoppet |
 | Nettside uten rammeverk | Én liste trenger ikke React eller et byggesteg. Filene serveres som de er | Mer kode for hånd hvis siden vokser. JavaScript-koden har ingen automatiske tester |
 | Nettsiden serveres av API-et | Samme adresse, så CORS trengs ikke, og alt startes med én kommando | Nettside og API må kjøre sammen |
-| Én HTML-fil per side | Ingen ruter i JavaScript, og hver side laster bare sin egen kode | Menyen står i begge filene og må endres to steder |
+| Én HTML-fil per side | Ingen ruter i JavaScript, og hver side laster bare sin egen kode | Menyen står i alle filene og må endres tre steder |
 | Notater lagres mens du skriver | Ingen knapp å glemme. Siden viser «Lagret» først når API-et har svart. Ved feil blir teksten stående, og nettleseren spør før siden lukkes | Flere kall til API-et, og ingen angreknapp |
 | Én endring om gangen per søknad | Et tregt svar kan ikke overskrive en nyere endring | Åpne faner oppdaterer ikke hverandre. Siste endring vinner |
 | Frister som er ute, står nederst på siden | De haster ikke, så de som kan søkes på, kommer først | Annen rekkefølge enn i `GET /soknader`, der den eldste fristen kommer først |

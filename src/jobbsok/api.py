@@ -5,10 +5,10 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
-from pydantic import AfterValidator, BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from jobbsok import soknader
-from jobbsok.konfig import les_preferanser
+from jobbsok.konfig import lagre_preferanser, les_preferanser
 from jobbsok.modell import Jobb
 from jobbsok.rangering import RangertJobb
 from jobbsok.soknader import DATABASE, Soknad, Status, sjekk_frist
@@ -20,6 +20,25 @@ app = FastAPI(title="jobbsok", description="Studentjobber, rangert etter dine pr
 
 # Samme regel som i databasen. ValueError blir til 422
 Frist = Annotated[str, AfterValidator(sjekk_frist)]
+
+
+def _sjekk_ord(ord_: str) -> str:
+    """Tom tekst finnes i alle titler, så et tomt utelukket ord ville fjernet alle jobbene."""
+    if not ord_.strip():
+        raise ValueError("Ordet kan ikke være tomt")
+    return ord_
+
+
+def _sjekk_like(poeng: dict[str, int]) -> dict[str, int]:
+    """Rangeringen skiller ikke mellom store og små bokstaver, så «IT» og «it» gir dobbelt opp."""
+    if len({ord_.casefold() for ord_ in poeng}) < len(poeng):
+        raise ValueError("Samme ord står to ganger")
+    return poeng
+
+
+Ord = Annotated[str, AfterValidator(_sjekk_ord)]
+# strict: "4" og true er ikke tall
+Poeng = Annotated[int, Field(strict=True, ge=-100, le=100)]
 
 
 class JobbSvar(BaseModel):
@@ -72,6 +91,36 @@ class SoknadEndring(BaseModel):
     status: Status = None
     notat: str = None
     frist: Frist | None = None
+
+
+class PreferanserSvar(BaseModel):
+    """Preferansene som kan endres på nettsiden. Resten av filen, som `kilder`, er ikke med."""
+
+    steder: list[str] = []
+    utelukk_ord: list[str] = []
+    min_poeng: int | None = None
+    poeng: dict[str, int] = {}
+
+
+class NyePreferanser(BaseModel):
+    """Alle feltene må sendes, for PUT erstatter alt. `"min_poeng": null` viser alle jobbene."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "example": {
+                "steder": ["Trondheim"],
+                "utelukk_ord": ["telefonsalg"],
+                "min_poeng": 1,
+                "poeng": {"sommerjobb": 5, "senior": -6},
+            }
+        },
+    )
+
+    steder: list[Ord]
+    utelukk_ord: list[Ord]
+    min_poeng: Poeng | None
+    poeng: Annotated[dict[Ord, Poeng], AfterValidator(_sjekk_like)]
 
 
 def _api_id(kilde: str, id_: str) -> str:
@@ -202,6 +251,20 @@ def endre_soknad(
 def slett_soknad(soknad: FunnetSoknad, database: Database) -> None:
     """Sletter søknaden og notatet for godt."""
     soknader.slett(soknad.kilde, soknad.jobb_id, database)
+
+
+@app.get("/preferanser")
+def hent_preferanser() -> PreferanserSvar:
+    """Steder, ord og poeng som bestemmer hvilke jobber du ser."""
+    return PreferanserSvar(**les_preferanser())
+
+
+@app.put("/preferanser")
+def endre_preferanser(nye: NyePreferanser) -> PreferanserSvar:
+    """Lagrer i preferanser.toml. Neste kall til /jobber bruker de nye verdiene."""
+    lagre_preferanser(nye.model_dump())
+    # Leses på nytt, så svaret viser det som faktisk ble lagret
+    return hent_preferanser()
 
 
 # Må stå sist: "/" fanger opp alt som ikke traff en rute over.

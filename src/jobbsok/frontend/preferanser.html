@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Preferanser – jobbsok</title>
+  <meta name="description" content="Velg steder, ord og poeng.">
+  <link rel="icon" href="ikon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="stil.css">
+  <script src="felles.js" defer></script>
+  <script src="preferanser.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="bredde">
+      <div class="topp">
+        <p class="merke">jobbsok</p>
+        <nav aria-label="Hovedmeny">
+          <a href="./">Jobber</a>
+          <a href="soknader.html">Mine søknader</a>
+          <a href="preferanser.html" aria-current="page">Preferanser</a>
+        </nav>
+      </div>
+      <h1 id="overskrift">Henter preferanser …</h1>
+      <p id="ingress"></p>
+    </div>
+    <img src="brygger.svg" alt="" width="2400" height="340">
+  </header>
+
+  <main class="bredde preferanser">
+    <form id="skjema" autocomplete="off" hidden>
+      <section>
+        <h2 id="poeng-tittel">Ord som gir poeng</h2>
+        <p id="poeng-hjelp">Gjelder ord i tittelen. Minus trekker ned. Ord på tre bokstaver eller færre må stå alene, lengre ord kan være del av et ord.</p>
+        <ul id="poeng" aria-labelledby="poeng-tittel"></ul>
+        <button id="nytt-ord" class="stille" type="button">Legg til ord</button>
+      </section>
+      <section>
+        <h2><label for="min-poeng">Laveste poengsum</label></h2>
+        <p id="min-poeng-hjelp">Jobber med færre poeng skjules. Tomt felt viser alle.</p>
+        <input id="min-poeng" type="number" min="-100" max="100" aria-describedby="min-poeng-hjelp">
+      </section>
+      <section>
+        <h2><label for="nytt-steder">Steder</label></h2>
+        <p id="steder-hjelp">Noen kilder skriver campus i stedet for by, så ta med begge deler. Uten steder vises jobber fra hele landet.</p>
+        <ul id="steder" class="brikker"></ul>
+        <div class="ny">
+          <input id="nytt-steder" type="text" placeholder="For eksempel Oslo" aria-describedby="steder-hjelp">
+          <button class="stille" type="button">Legg til<span class="skjult"> sted</span></button>
+        </div>
+      </section>
+      <section>
+        <h2><label for="nytt-utelukk_ord">Ord som skjuler jobben</label></h2>
+        <p id="utelukk-hjelp">Treffer også deler av ord: «salg» skjuler «telefonsalg».</p>
+        <ul id="utelukk_ord" class="brikker"></ul>
+        <div class="ny">
+          <input id="nytt-utelukk_ord" type="text" placeholder="For eksempel servitør" aria-describedby="utelukk-hjelp">
+          <button class="stille" type="button">Legg til<span class="skjult"> ord som skjuler jobben</span></button>
+        </div>
+      </section>
+      <p id="beskjed" class="beskjed" role="status"></p>
+    </form>
+
+    <section>
+      <h2 id="antall"></h2>
+      <ol id="liste"></ol>
+      <a id="alle" href="./" hidden></a>
+      <section id="melding" hidden>
+        <h2></h2>
+        <p></p>
+        <button type="button"></button>
+      </section>
+    </section>
+    <noscript><p>Siden trenger JavaScript for å vise preferansene.</p></noscript>
+  </main>
+
+  <footer class="bredde">
+    <p>Lagres i preferanser.toml på din egen maskin. Der velger du også kilder.</p>
+    <a href="docs">API-dokumentasjon</a>
+  </footer>
+</body>
+</html>

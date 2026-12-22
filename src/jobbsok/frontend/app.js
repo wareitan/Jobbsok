@@ -9,8 +9,6 @@ const tilstand = { jobber: [], sok: "", sortering: "poeng", kilde: null, antall:
 // Hva vi vet om lagringen av hver jobb, ut fra id-en
 const lagring = { lagret: new Set(), underveis: new Set(), feil: new Map() };
 
-const antallJobber = (n) => (n === 1 ? "1 jobb" : `${n} jobber`);
-
 // --- Søk og sortering ---
 
 /** Alle ordene i søket må finnes i tittel, arbeidsgiver eller sted. */
@@ -54,18 +52,9 @@ function lagFrist(jobb) {
 }
 
 function lagJobb(jobb, hoyeste) {
-  const andel = jobb.poeng / hoyeste;
-  const niva = andel >= 0.75 ? "hoy" : andel >= 0.5 ? "middels" : "";
-  const poeng = lag("div", `poeng ${hoyeste > 0 ? niva : ""}`, lag("b", "", jobb.poeng), "poeng");
-
-  const treff = Object.entries(jobb.treff).map(([ord, vekt]) =>
-    lag("li", vekt < 0 ? "minus" : "", `${ord} `, lag("b", "", vekt < 0 ? `−${-vekt}` : `+${vekt}`)),
-  );
   const hvem = [jobb.arbeidsgiver, jobb.sted].filter(Boolean).join(" · ");
-  const om = lag("div", "", lagTittel(jobb), lag("p", "hvem", hvem));
-  if (treff.length) om.append(lag("ul", "treff", ...treff));
-
-  return lag("li", "jobb annonse", poeng, om, lag("div", "side", lagFrist(jobb), lagLagring(jobb)));
+  const om = lag("div", "", lagTittel(jobb), lag("p", "hvem", hvem), ...lagTreff(jobb));
+  return lag("li", "jobb annonse", lagPoeng(jobb, hoyeste), om, lag("div", "side", lagFrist(jobb), lagLagring(jobb)));
 }
 
 /** «Lagre»-knappen, eller en lenke til søknadene når API-et har bekreftet lagringen. */
@@ -193,13 +182,18 @@ async function hent() {
     visHentefeil("Fikk ikke hentet jobbene", hent);
     return;
   }
+  visJobber();
+}
 
+function visJobber() {
   if (!tilstand.jobber.length) {
     el("liste").replaceChildren();
+    el("antall").textContent = "";
+    el("kontroller").inert = true;
     visOverskrift("Ingen jobber akkurat nå");
     visMelding(
       "Listen er tom",
-      "Enten passer ingen annonser med preferanser.toml, eller så svarer ikke kildene. Feil hos kildene står i terminalen.",
+      "Enten passer ingen annonser med preferansene dine, eller så svarer ikke kildene. Feil hos kildene står i terminalen.",
       "Hent på nytt",
       hent,
     );
@@ -222,11 +216,18 @@ el("flere").onclick = () => {
 };
 el("kontroller").onsubmit = (hendelse) => hendelse.preventDefault();
 
-// «Tilbake» kan vise en gammel kopi av siden, så sjekk på nytt hva som er lagret
+// «Tilbake» kan vise en gammel kopi av siden, så sjekk på nytt hva som er lagret,
+// og om preferansene har gitt en annen liste
 window.addEventListener("pageshow", async (hendelse) => {
   if (!hendelse.persisted) return;
-  await hentLagrede();
-  tilstand.jobber.forEach(visLagring);
+  const for_ = JSON.stringify(tilstand.jobber);
+  try {
+    [tilstand.jobber] = await Promise.all([kall("GET", "jobber"), hentLagrede()]);
+  } catch (feil) {
+    console.error(feil); // den gamle listen blir stående
+  }
+  if (JSON.stringify(tilstand.jobber) === for_) tilstand.jobber.forEach(visLagring);
+  else visJobber();
 });
 
 // Nettleseren kan huske valgene etter en oppdatering, så les dem fra feltene

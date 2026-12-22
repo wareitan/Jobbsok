@@ -67,7 +67,14 @@ def test_forsiden_er_nettsiden(klient):
     assert svar.headers["content-type"].startswith("text/html")
 
 
-@pytest.mark.parametrize(("side", "skript"), [("/", "app.js"), ("/soknader.html", "soknader.js")])
+@pytest.mark.parametrize(
+    ("side", "skript"),
+    [
+        ("/", "app.js"),
+        ("/soknader.html", "soknader.js"),
+        ("/preferanser.html", "preferanser.js"),
+    ],
+)
 def test_alle_filene_nettsiden_bruker_finnes(klient, side, skript):
     html = klient.get(side).text
     css = klient.get("/stil.css").text
@@ -77,6 +84,7 @@ def test_alle_filene_nettsiden_bruker_finnes(klient, side, skript):
         skript,
         "felles.js",
         "soknader.html",
+        "preferanser.html",
         "stil.css",
         "brygger.svg",
         "dm-sans-400.ttf",
@@ -214,3 +222,86 @@ def test_kilde_med_bindestrek_i_navnet(klient, monkeypatch):
     svar = klient.patch("/soknader/finn-demo-a-1", json={"status": "søkt"})
 
     assert (svar.json()["id"], svar.json()["status"]) == ("finn-demo-a-1", "søkt")
+
+
+PREFERANSER = {
+    "steder": ["Trondheim"],
+    "utelukk_ord": ["servitør"],
+    "min_poeng": 1,
+    "poeng": {"utvikler": 4, "senior": -6},
+}
+
+
+@pytest.fixture
+def mappe(monkeypatch, tmp_path):
+    """Kjører i en midlertidig mappe med egen eksempelfil, så ekte preferanser ikke røres."""
+    eksempel = """\
+kilder = ["finn-demo"]
+steder = ["Trondheim"]
+utelukk_ord = ["servitør"]
+min_poeng = 1
+
+[poeng]
+utvikler = 4
+senior = -6
+"""
+    (tmp_path / "eksempel-preferanser.toml").write_text(eksempel, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def test_hent_preferanser(mappe):
+    svar = TestClient(api.app).get("/preferanser")
+    assert svar.status_code == 200
+    assert svar.json() == PREFERANSER
+
+
+def test_tomme_preferanser_gir_tomme_felter(mappe):
+    (mappe / "preferanser.toml").write_text("", encoding="utf-8")
+    svar = TestClient(api.app).get("/preferanser")
+    assert svar.json() == {"steder": [], "utelukk_ord": [], "min_poeng": None, "poeng": {}}
+
+
+def test_nye_preferanser_gir_ny_rangering_uten_omstart(mappe):
+    klient = TestClient(api.app)
+    assert [j["poeng"] for j in klient.get("/jobber").json()] == [4]
+
+    nye = PREFERANSER | {"min_poeng": None, "poeng": {"utvikler": 2, "senior": 7}}
+    svar = klient.put("/preferanser", json=nye)
+
+    assert svar.status_code == 200
+    assert svar.json() == nye
+    assert klient.get("/preferanser").json() == nye
+    jobber = klient.get("/jobber").json()
+    assert [(j["tittel"], j["poeng"]) for j in jobber] == [
+        ("Senior utvikler", 9),
+        ("Sommerjobb som utvikler 2027", 2),
+    ]
+
+
+@pytest.mark.parametrize(
+    "endring",
+    [
+        {"steder": [""]},
+        {"steder": "Trondheim"},
+        {"utelukk_ord": [" "]},
+        {"min_poeng": "1"},
+        {"min_poeng": 1.5},
+        {"poeng": {"": 4}},
+        {"poeng": {"utvikler": None}},
+        {"poeng": {"utvikler": True}},
+        {"poeng": {"utvikler": 101}},
+        {"poeng": {"IT": 3, "it": 3}},
+        {"kilder": ["nav"]},
+    ],
+)
+def test_ugyldige_preferanser_gir_422_og_lagres_ikke(mappe, endring):
+    svar = TestClient(api.app).put("/preferanser", json=PREFERANSER | endring)
+    assert svar.status_code == 422
+    assert not (mappe / "preferanser.toml").exists()
+
+
+@pytest.mark.parametrize("felt", PREFERANSER)
+def test_alle_preferansene_maa_sendes(mappe, felt):
+    data = {navn: verdi for navn, verdi in PREFERANSER.items() if navn != felt}
+    assert TestClient(api.app).put("/preferanser", json=data).status_code == 422

@@ -17,17 +17,15 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 - Henter annonser fra NAV og TIHLDE, med én modul per kilde
 - Demokilde for FINN med oppdiktede annonser
 - Fjerner duplikater på tvers av kilder
-- Filtrerer på sted og ord i tittelen, ut fra en konfigurasjonsfil
+- Filtrerer på sted og ord i tittelen
 - Rangerer jobbene og forklarer poengsummen
 - Mellomlagrer annonsene, så ikke hvert API-kall går på nettet
 - Nettside med søk, sortering og valg av kilde. Virker på mobil og i mørkt tema
 - Kommandolinje og REST-API
 - «Mine søknader»: lagre jobber og følg dem med status, frist og notat, også etter at annonsen er borte
+- «Preferanser»: endre steder, ord og poeng i nettleseren, og se med en gang hvordan listen blir
 
 **Ikke laget ennå:** filter på stillingsprosent. `maks_stillingsprosent` i eksempelfilen har derfor ingen virkning.
-
-## Veien videre
-- **Preferanseside:** endre steder, ord og poeng i nettleseren i stedet for i en fil
 
 ## Datakilder
 | Kilde | Data | Grunnlag |
@@ -65,15 +63,18 @@ uvicorn jobbsok.api:app
 
 - `/`: jobbene
 - `/soknader.html`: søknadene dine
+- `/preferanser.html`: steder, ord og poeng
 - `GET /jobber`: alle jobbene som passer, de beste først
 - `GET /jobber/{id}`: én jobb, for eksempel `/jobber/nav-123`
 - `GET /soknader`: alle søknadene, tidligste frist først
 - `POST /soknader`: lagre en jobb, for eksempel `{"id": "nav-123"}`
 - `PATCH /soknader/{id}`: endre status, notat eller frist
 - `DELETE /soknader/{id}`: slett en søknad
+- `GET /preferanser`: steder, ord og poeng
+- `PUT /preferanser`: erstatt dem. Alle feltene må sendes
 - `/docs`: interaktiv dokumentasjon
 
-Søknadene ligger i `data/soknader.db` på din egen maskin. API-et har ingen innlogging, så det skal bare kjøre lokalt.
+Søknadene ligger i `data/soknader.db` og preferansene i `preferanser.toml`, begge på din egen maskin. API-et har ingen innlogging, så det skal bare kjøre lokalt.
 
 Kjør testene:
 ```bash
@@ -81,7 +82,7 @@ pytest
 ```
 
 ## Teknologi
-Python 3.12, httpx, FastAPI, SQLite, pytest, Ruff og GitHub Actions. Nettsiden er vanlig HTML, CSS og JavaScript. Skrifttypen er [DM Sans](src/jobbsok/frontend/dm-sans-lisens.txt).
+Python 3.12, httpx, FastAPI, SQLite, tomlkit, pytest, Ruff og GitHub Actions. Nettsiden er vanlig HTML, CSS og JavaScript. Skrifttypen er [DM Sans](src/jobbsok/frontend/dm-sans-lisens.txt).
 
 ## Bruk av AI
 Jeg har brukt dette prosjektet til å lære hvordan man styrer et AI-verktøy gjennom et helt utviklingsløp, fra idé til testet kode på GitHub. Claude Code skrev koden, mens jeg hadde rollen som produkteier:

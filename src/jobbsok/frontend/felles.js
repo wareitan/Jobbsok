@@ -1,4 +1,4 @@
-// Brukes av begge sidene, og lastes før app.js og soknader.js.
+// Brukes av alle sidene, og lastes før skriptet til siden.
 //
 // Annonsene er skrevet av andre. All tekst settes derfor inn med textContent, aldri
 // som HTML. Da vises <script> i en tittel som vanlig tekst i stedet for å kjøre.
@@ -7,6 +7,7 @@ const KILDENAVN = { nav: "NAV", tihlde: "TIHLDE", "finn-demo": "FINN-demo" };
 
 const el = (id) => document.getElementById(id);
 const kildenavn = (kilde) => KILDENAVN[kilde] ?? kilde;
+const antallJobber = (n) => (n === 1 ? "1 jobb" : `${n} jobber`);
 
 /** Lager et element med klasse og innhold. Tekst blir alltid tekst, aldri HTML. */
 function lag(tagg, klasse, ...innhold) {
@@ -30,6 +31,21 @@ function lagTittel({ tittel, url }) {
   lenke.target = "_blank";
   lenke.rel = "noopener noreferrer";
   return lag("h2", "", lenke);
+}
+
+/** Huset med poengsummen. Fargen viser hvor nær den er den høyeste summen. */
+function lagPoeng({ poeng }, hoyeste) {
+  const andel = poeng / hoyeste;
+  const niva = andel >= 0.75 ? "hoy" : andel >= 0.5 ? "middels" : "";
+  return lag("div", `poeng ${hoyeste > 0 ? niva : ""}`, lag("b", "", poeng), "poeng");
+}
+
+/** Ordene som ga poeng, i en liste. Tom hvis ingen ord traff. */
+function lagTreff({ treff }) {
+  const ordene = Object.entries(treff).map(([ord, vekt]) =>
+    lag("li", vekt < 0 ? "minus" : "", `${ord} `, lag("b", "", vekt < 0 ? `−${-vekt}` : `+${vekt}`)),
+  );
+  return ordene.length ? [lag("ul", "treff", ...ordene)] : [];
 }
 
 /** Lokal dato fra "2027-01-17". new Date(tekst) ville tolket den som UTC. */
@@ -81,7 +97,7 @@ function visLasterader() {
   el("liste").replaceChildren(...rader);
 }
 
-/** Felles for begge sidene når listen ikke kan hentes. */
+/** Felles for sidene når listen ikke kan hentes. */
 function visHentefeil(overskrift, provIgjen) {
   el("liste").replaceChildren();
   visOverskrift(overskrift);
