@@ -1,6 +1,7 @@
 # Kopier til preferanser.toml og tilpass. preferanser.toml lastes ikke opp til GitHub.
 
-steder = ["Trondheim", "Digitalt"]
+# Noen kilder skriver campus i stedet for by, så ta med begge deler
+steder = ["Trondheim", "Gløshaugen", "Dragvoll", "Digitalt"]
 maks_stillingsprosent = 40
 
 # Jobber med disse ordene i tittelen fjernes
