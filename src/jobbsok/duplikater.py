@@ -1,10 +1,13 @@
-"""Fjerner jobber som ligger på flere kilder.
+"""Slår sammen jobber som ligger på flere kilder.
 
-To jobber regnes som like hvis normalisert arbeidsgiver, tittel og sted er like.
+To jobber regnes som like hvis normalisert arbeidsgiver, tittel og sted er like, og
+titlene ikke har ulike årstall. Mangler arbeidsgiveren, slås de aldri sammen.
 Vi velger heller et duplikat for mye enn å slå sammen to ulike stillinger.
 """
 
 import re
+from collections import defaultdict
+from dataclasses import replace
 
 from jobbsok.modell import Jobb
 
@@ -35,25 +38,40 @@ def _normaliser_sted(sted: str) -> str:
     return _normaliser(sted.split(",")[0])
 
 
-def _nokkel(jobb: Jobb) -> tuple[str, str, str]:
-    return (
-        _normaliser_arbeidsgiver(jobb.arbeidsgiver),
-        _normaliser_tittel(jobb.tittel),
-        _normaliser_sted(jobb.sted),
-    )
+def _arstall(tittel: str) -> frozenset[str]:
+    return frozenset(treff.group() for treff in _ARSTALL.finditer(tittel))
+
+
+def _nokkel(jobb: Jobb) -> tuple[str, ...]:
+    arbeidsgiver = _normaliser_arbeidsgiver(jobb.arbeidsgiver)
+    if not arbeidsgiver:
+        # Tittel og sted er ikke nok til å si at to jobber er like. Da må det være samme annonse
+        return jobb.kilde, jobb.id
+    return arbeidsgiver, _normaliser_tittel(jobb.tittel), _normaliser_sted(jobb.sted)
 
 
 def fjern_duplikater(jobber: list[Jobb]) -> list[Jobb]:
     """Beholder første forekomst av hver jobb, i opprinnelig rekkefølge.
 
-    Ett gjennomløp med et set gir forventet O(n) tid og O(n) ekstra plass.
+    Mangler den frist, hentes fristen fra det første duplikatet som har en. Alt annet
+    kommer fra den første, så id-en til en lagret søknad ikke endres.
+
+    To gjennomløp med dict gir forventet O(n) tid og O(n) ekstra plass.
     """
-    sett: set[tuple[str, str, str]] = set()
-    resultat = []
+    arstall = defaultdict(set)
+    for jobb in jobber:
+        if ar := _arstall(jobb.tittel):
+            arstall[_nokkel(jobb)].add(ar)
+
+    resultat: dict[tuple, Jobb] = {}
     for jobb in jobber:
         nokkel = _nokkel(jobb)
-        if nokkel in sett:
-            continue
-        sett.add(nokkel)
-        resultat.append(jobb)
-    return resultat
+        # «Sommerjobb» og «Sommerjobb 2027» er samme jobb. Finnes også «Sommerjobb 2028», vet vi
+        # ikke hvilken av dem den uten årstall er, så da holdes alle fra hverandre
+        if len(arstall[nokkel]) > 1:
+            nokkel = (*nokkel, _arstall(jobb.tittel))
+        forste = resultat.setdefault(nokkel, jobb)
+        if forste.frist is None and jobb.frist is not None:
+            # En kopi, for den opprinnelige ligger i mellomlageret
+            resultat[nokkel] = replace(forste, frist=jobb.frist)
+    return list(resultat.values())

@@ -4,7 +4,7 @@
 1. **Kilder** (`src/jobbsok/kilder/`): hver kilde har en `hent()`-funksjon som returnerer en liste med `Jobb`. En tom liste betyr at kilden ikke har annonser. Er den nede, kastes en feil. `kilder` i `preferanser.toml` bestemmer hvilke som brukes.
 2. **Modell** (`modell.py`): felles dataklasse `Jobb`, så resten av koden ikke bryr seg om hvor annonsen kom fra.
 3. **Filter** (`filter.py`): beholder jobbene som passer preferansene.
-4. **Duplikater** (`duplikater.py`): lik arbeidsgiver, tittel og sted = samme jobb.
+4. **Duplikater** (`duplikater.py`): lik arbeidsgiver, tittel og sted = samme jobb. Mangler den første frist, hentes fristen fra duplikatet.
 5. **Rangering** (`rangering.py`): gir poeng for ord i tittelen og forklarer poengsummen.
 6. **Tjeneste** (`tjeneste.py`): kjører hele flyten. Brukes av både kommandolinjen og API-et.
 7. **API** (`api.py`): FastAPI-app som serverer de rangerte jobbene og nettsiden.
@@ -26,8 +26,10 @@ Ved siden av flyten ligger **søknader** (`soknader.py`): lagrer, henter, endrer
 | Gamle annonser vises ikke når en ny henting feiler | De kan være inaktive, og NAV krever at slike fjernes | Jobbene fra kilden er borte til den svarer igjen |
 | Eget `GET /kilder` for status | `GET /jobber` er fortsatt en ren liste. Begge bruker samme mellomlager, så kildene hentes bare én gang | Nettsiden gjør ett kall til |
 | Duplikat krever lik arbeidsgiver, tittel og sted | Bedre med et duplikat for mye enn å miste en ekte jobb | Små skrivefeil gir duplikater. «Oslo, Trondheim» sammenlignes som «Oslo», fordi bare første sted brukes |
+| Ulike årstall i tittelen er ulike jobber | «Sommerjobb 2027» og «Sommerjobb 2028» har hver sin frist | «Sommerjobb» slås sammen med «Sommerjobb 2027», men står for seg når begge årstallene finnes, fordi vi ikke vet hvilken den er |
+| Jobber uten arbeidsgiver slås ikke sammen | Tittel og sted er ikke nok til å vite at to jobber er like | Kan gi duplikater |
 | Filteret kjører før duplikatfjerningen | Ellers kan «Oslo» fortrenge «Oslo, Trondheim» og så bli filtrert bort, slik at jobben forsvinner | Rekkefølgen er viktig, og en test passer på den |
-| Første forekomst beholdes | Enkelt og forutsigbart. Rekkefølgen i `kilder` avgjør hvem som vinner | Annonsen med mest informasjon er ikke alltid den som beholdes |
+| Første forekomst beholdes, men kan få fristen fra et duplikat | Id-en endres ikke, så en lagret søknad kjennes igjen. NAV oppgir ikke frist, og uten dette forsvant fristen fra TIHLDE | Er kildene uenige om fristen, vinner den som står først i `kilder` |
 | Poeng ut fra ord i tittelen | Lett å forklare: hver jobb viser hvilke ord som ga poeng | En god jobb med en uvanlig tittel får få poeng |
 | Mellomlager i minnet | Ingen database å sette opp | Tømmes når programmet stopper, så kommandolinjen henter alltid på nytt |
 | Søknader i SQLite | Notater og status finnes bare hos brukeren og må overleve en omstart. `sqlite3` følger med Python og krever ingen server | Databasen ligger bare på én maskin, uten sikkerhetskopi. Nye kolonner må legges inn i gamle databaser for hånd |

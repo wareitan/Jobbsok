@@ -16,7 +16,7 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 ## Funksjoner
 - Henter annonser fra NAV og TIHLDE, med én modul per kilde
 - Demokilde for FINN med oppdiktede annonser
-- Fjerner duplikater på tvers av kilder
+- Slår sammen duplikater på tvers av kilder, og beholder fristen hvis bare én av dem har den
 - Filtrerer på sted og ord i tittelen
 - Rangerer jobbene og forklarer poengsummen
 - Mellomlagrer annonsene, så ikke hvert API-kall går på nettet
