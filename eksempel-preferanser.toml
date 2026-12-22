@@ -9,7 +9,11 @@ steder = ["Trondheim", "Gløshaugen", "Dragvoll", "Digitalt"]
 
 # Jobber med disse ordene i tittelen fjernes. Ord på tre bokstaver eller færre må stå alene,
 # lengre ord kan være del av et ord: "salg" fjerner også "telefonsalg".
-utelukk_ord = ["servitør", "telefonsalg", "sykepleier"]
+utelukk_ord = [
+    "servitør", "telefonsalg",
+    # Mange annonser for studenter gjelder helsefag
+    "sykepleie", "vernepleie", "helsefag", "medisinstudent", "bioingeniør",
+]
 
 # Vis bare jobber med minst så mange poeng. Fjern linjen for å se alle.
 min_poeng = 1
@@ -18,16 +22,35 @@ min_poeng = 1
 # Ord på tre bokstaver eller færre må stå alene, lengre ord kan være del av et ord.
 # 0 er et unntak: "veileder = 0" gjør at "leder" ikke trekker ned for «Veileder».
 [poeng]
-sommerjobb = 5
 sommerstudent = 5
 internship = 5
+"summer intern" = 5
 student = 4
 utvikler = 4
+developer = 4
+# Disse sier ikke om jobben passer en IT-student, så de står lavere
+sommerjobb = 3
 "IT" = 3
 deltid = 2
-senior = -6
-erfaren = -6
+# Minus må være større enn plussordene til sammen. Ellers vises «Senior utvikler til IT»
+senior = -12
+erfaren = -12
+erfarne = -12
+leder = -12
+sjef = -12
+manager = -12
+professor = -12
+stipendiat = -12
+phd = -12
+# Unntak
 uerfaren = 0
-leder = -6
+uerfarne = 0
 veileder = 0
-phd = -6
+gleder = 0
+halvleder = 0
+campusutvikler = 0
+fagutvikler = 0
+forretningsutvikler = 0
+produktutvikler = 0
+prosjektutvikler = 0
+videreutvikler = 0

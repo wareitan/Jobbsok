@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from jobbsok.filter import filtrer
 from jobbsok.konfig import les_preferanser
 from jobbsok.modell import Jobb
 from jobbsok.rangering import ranger
@@ -105,13 +106,72 @@ def test_ord_med_poeng_skjuler_ikke_hverandre():
     ("tittel", "poeng"),
     [
         ("Uerfaren utvikler", 4),
-        ("Erfaren utvikler", -2),
-        ("Seniorutvikler", -2),
-        ("Seniorrådgiver", -6),
+        ("Uerfarne utviklere", 4),
+        ("Erfaren utvikler", -8),
+        ("Erfarne utviklere", -8),
+        ("Seniorutvikler", -8),
+        ("Seniorrådgiver", -12),
         ("Studentveileder", 4),
-        ("Avdelingsleder", -6),
+        ("Avdelingsleder", -12),
+        ("Vi gleder oss til å møte sommerstudentene", 9),
+        ("Student til halvlederlab", 4),
     ],
 )
 def test_eksempelfilen_gir_riktige_poeng(tittel, poeng):
     vekter = les_preferanser(EKSEMPELFIL)["poeng"]
     assert ranger([lag_jobb(tittel)], vekter)[0].poeng == poeng
+
+
+@pytest.fixture
+def eksempel():
+    return les_preferanser(EKSEMPELFIL)
+
+
+def vises(tittel: str, preferanser: dict) -> bool:
+    """Om tittelen kommer med i listen, uansett sted."""
+    beholdt = filtrer([lag_jobb(tittel)], {**preferanser, "steder": []})
+    return any(r.poeng >= preferanser["min_poeng"] for r in ranger(beholdt, preferanser["poeng"]))
+
+
+@pytest.mark.parametrize(
+    "tittel",
+    [
+        "Fem sommerstudenter til teknologiavdelingen",
+        "Studentassistent i programmering",
+        "Internship innen teknologi",
+        "Summer Interns 2027",
+        "Junior systemutvikler",
+        "Full Stack Developer",
+        "IT-konsulent",
+        "Sommerjobb i kiosk",  # ikke IT, men skal være med
+    ],
+)
+def test_eksempelfilen_viser(tittel, eksempel):
+    assert vises(tittel, eksempel)
+
+
+@pytest.mark.parametrize(
+    "tittel",
+    [
+        "Campusutvikler",
+        "Forretningsutvikler",
+        "Medisinstudent med lisens",
+        "Sommerjobb for sykepleierstudenter",
+        "Bioingeniørstudenter til sommeren",
+        "Stipendiat for forskerlinjestudenter",
+        "Associate Professor in IT",
+        "PhD-student i informatikk",
+        "Senior fullstack-utvikler til IT-avdelingen",
+        "Erfarne utviklere",
+        "IT Manager",
+        "Seksjonssjef for utviklere",
+        "Kokk",
+    ],
+)
+def test_eksempelfilen_viser_ikke(tittel, eksempel):
+    assert not vises(tittel, eksempel)
+
+
+def test_eksempelfilen_setter_studentjobber_over_andre_jobber(eksempel):
+    jobber = [lag_jobb(t) for t in ("IT-konsulent", "Sommerjobb i kiosk", "Sommerstudent til IT")]
+    assert titler(ranger(jobber, eksempel["poeng"]))[0] == "Sommerstudent til IT"
