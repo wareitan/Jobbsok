@@ -78,7 +78,7 @@ uvicorn jobbsok.api:app --port 8001
 4. Gå tilbake til **Jobber**. De to du ikke har sett før, er merket med «Ny i ditt søk».
 5. Trykk **Lagre** på en jobb, og gå til **Mine søknader**. Der kan du endre status, frist og notat.
 
-Stopp med Ctrl+C, og gå tilbake med `cd ..`. Vil du begynne på nytt, sletter du `demo/preferanser.toml` og mappen `demo/data`.
+Stopp med Ctrl+C, og gå tilbake med `cd ..`. Vil du begynne på nytt, sletter du `demo/preferanser.toml` og mappen `demo/data`, og åpner siden i et nytt privat vindu. Ellers husker nettleseren hvilke jobber du har sett.
 
 ### Med ekte annonser
 ```bash
