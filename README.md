@@ -7,13 +7,16 @@ Et lite verktøy som henter studentjobber fra flere norske jobbsider, filtrerer 
 ## Hvorfor
 Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og linjeforeningenes jobbsider hver dag. Dette prosjektet samler annonsene på ett sted og sorterer bort det som ikke passer.
 
-## Funksjoner (planlagt)
-- [x] Henter annonser fra NAV og TIHLDE (én modul per kilde)
-- [x] Demodata for FINN
-- [ ] Fjerner duplikater på tvers av kilder
-- [ ] Filtrerer etter preferanser (sted, omfang, nøkkelord) fra en konfigurasjonsfil
-- [ ] REST-API: `GET /jobber`, `GET /jobber/{id}`
-- [ ] Tester for filtrering og parsing
+## Funksjoner
+- Henter annonser fra NAV og TIHLDE, med én modul per kilde
+- Demokilde for FINN med oppdiktede annonser
+- Fjerner duplikater på tvers av kilder
+- Filtrerer på sted og ord i tittelen, ut fra en konfigurasjonsfil
+- Rangerer jobbene og forklarer poengsummen
+- Mellomlagrer annonsene, så ikke hvert API-kall går på nettet
+- Kommandolinje og REST-API
+
+**Ikke laget ennå:** filter på stillingsprosent. `maks_stillingsprosent` i eksempelfilen har derfor ingen virkning.
 
 ## Datakilder
 | Kilde | Data | Grunnlag |
@@ -30,7 +33,7 @@ Testene bruker bare fiktive annonser.
 Se [docs/arkitektur.md](docs/arkitektur.md).
 
 ```
-kilder (nav, tihlde, finn-demo) → normalisering → duplikatfjerning → filter → API
+kilder (nav, tihlde, finn-demo) → duplikatfjerning → filter → rangering → kommandolinje og API
 ```
 
 ## Kom i gang
@@ -42,16 +45,33 @@ cp eksempel-preferanser.toml preferanser.toml
 python -m jobbsok
 ```
 
+Start API-et:
+```bash
+uvicorn jobbsok.api:app
+```
+
+- `GET /jobber`: alle jobbene som passer, de beste først
+- `GET /jobber/{id}`: én jobb, for eksempel `/jobber/nav-123`
+- `/docs`: interaktiv dokumentasjon
+
 Kjør testene:
 ```bash
 pytest
 ```
 
 ## Teknologi
-Python 3.12, httpx, BeautifulSoup, FastAPI, pytest.
+Python 3.12, httpx, FastAPI, pytest, Ruff og GitHub Actions.
 
 ## Bruk av AI
-<!-- Skriv ærlig her: hva du gjorde selv, og hva du brukte AI til (f.eks. idé, skjelett, feilsøking). -->
+Jeg har brukt dette prosjektet til å lære hvordan man styrer et AI-verktøy gjennom et helt utviklingsløp, fra idé til testet kode på GitHub. Claude Code skrev koden, mens jeg hadde rollen som produkteier:
+
+- **Mål og prioritering:** Jeg valgte et problem jeg selv har, og bestemte hva som skulle bygges og i hvilken rekkefølge.
+- **Vurdering av løsninger:** Jeg tok stilling til planene før de ble bygget, og ba om forbedringer der det trengtes.
+- **Kvalitet:** Endringene er delt i små commits, og tester og kodesjekk kjører automatisk ved hver push.
 
 ## Hva jeg lærte
-<!-- Fyll inn underveis: vanskelige valg, ting som overrasket deg. -->
+- **Sjekk vilkårene før du henter data.** FINN forbyr automatisk henting uten samtykke, så den kilden er demodata. TIHLDE har et åpent API, men et åpent API er ikke det samme som en avtale. Derfor hentes det sjelden og bare til lokal bruk.
+- **Ekte data er rotete.** Stedsfilteret krevde først nøyaktig «Trondheim», og mistet en studentjobb på «Gløshaugen, Dragvoll». Testene var grønne, og feilen ble først synlig med ekte annonser.
+- **Les hvordan et API virker.** NAV leverer en logg over endringer, ikke en liste over ledige jobber. Samme annonse kan komme flere ganger, og de eldste kommer først. Stopper man for tidlig, mangler de nyeste.
+- **Et felles format gjør det lett å utvide.** Alle kildene returnerer `Jobb`-objekter, så TIHLDE kunne legges til uten å endre duplikatfjerningen, rangeringen eller API-et.
+- **Én kilde skal ikke stoppe resten.** Er NAV nede, vises fortsatt jobbene fra TIHLDE, og en tom liste mellomlagres ikke.
