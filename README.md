@@ -1,6 +1,10 @@
 # jobbsok
 
-Et lite verktøy som henter studentjobber fra flere norske jobbsider, filtrerer dem etter egne preferanser og gjør dem tilgjengelige via et enkelt REST-API.
+Et lite verktøy som henter studentjobber fra flere norske jobbsider, filtrerer dem etter egne preferanser og viser dem på en nettside.
+
+![Nettsiden med tre oppdiktede annonser fra demokilden](docs/skjermbilde.jpg)
+
+*Skjermbildet viser oppdiktede annonser fra demokilden.*
 
 > 🚧 Under arbeid (desember 2026).
 
@@ -14,6 +18,7 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 - Filtrerer på sted og ord i tittelen, ut fra en konfigurasjonsfil
 - Rangerer jobbene og forklarer poengsummen
 - Mellomlagrer annonsene, så ikke hvert API-kall går på nettet
+- Nettside med søk, sortering og valg av kilde. Virker på mobil og i mørkt tema
 - Kommandolinje og REST-API
 
 **Ikke laget ennå:** filter på stillingsprosent. `maks_stillingsprosent` i eksempelfilen har derfor ingen virkning.
@@ -33,7 +38,7 @@ Testene bruker bare fiktive annonser.
 Se [docs/arkitektur.md](docs/arkitektur.md).
 
 ```
-kilder (nav, tihlde, finn-demo) → filter → duplikatfjerning → rangering → kommandolinje og API
+kilder (nav, tihlde, finn-demo) → filter → duplikatfjerning → rangering → kommandolinje og API → nettside
 ```
 
 ## Kom i gang
@@ -45,11 +50,14 @@ cp eksempel-preferanser.toml preferanser.toml
 python -m jobbsok
 ```
 
-Start API-et:
+Start nettsiden og API-et:
 ```bash
 uvicorn jobbsok.api:app
 ```
 
+Åpne http://127.0.0.1:8000.
+
+- `/`: nettsiden
 - `GET /jobber`: alle jobbene som passer, de beste først
 - `GET /jobber/{id}`: én jobb, for eksempel `/jobber/nav-123`
 - `/docs`: interaktiv dokumentasjon
@@ -60,7 +68,7 @@ pytest
 ```
 
 ## Teknologi
-Python 3.12, httpx, FastAPI, pytest, Ruff og GitHub Actions.
+Python 3.12, httpx, FastAPI, pytest, Ruff og GitHub Actions. Nettsiden er vanlig HTML, CSS og JavaScript. Skrifttypen er [DM Sans](src/jobbsok/frontend/dm-sans-lisens.txt).
 
 ## Bruk av AI
 Jeg har brukt dette prosjektet til å lære hvordan man styrer et AI-verktøy gjennom et helt utviklingsløp, fra idé til testet kode på GitHub. Claude Code skrev koden, mens jeg hadde rollen som produkteier:

@@ -1,13 +1,17 @@
-"""REST-API. Start med: uvicorn jobbsok.api:app --reload"""
+"""REST-API og nettside. Start med: uvicorn jobbsok.api:app --reload"""
 
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from jobbsok.konfig import les_preferanser
 from jobbsok.rangering import RangertJobb
 from jobbsok.tjeneste import finn_jobber
+
+FRONTEND = Path(__file__).parent / "frontend"
 
 app = FastAPI(title="jobbsok", description="Studentjobber, rangert etter dine preferanser.")
 
@@ -64,3 +68,8 @@ def hent_jobb(jobb_id: str, jobber: Jobber) -> JobbSvar:
         if jobb.id == jobb_id:
             return jobb
     raise HTTPException(status_code=404, detail="Fant ikke jobben")
+
+
+# Må stå sist: "/" fanger opp alt som ikke traff en rute over.
+# Siden og API-et har samme adresse, så vi trenger ikke CORS
+app.mount("/", StaticFiles(directory=FRONTEND, html=True))

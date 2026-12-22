@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -56,3 +58,19 @@ def test_ingen_jobber_gir_tom_liste(klient):
         api.app.dependency_overrides.clear()
     assert svar.status_code == 200
     assert svar.json() == []
+
+
+def test_forsiden_er_nettsiden(klient):
+    svar = klient.get("/")
+    assert svar.status_code == 200
+    assert svar.headers["content-type"].startswith("text/html")
+
+
+def test_alle_filene_nettsiden_bruker_finnes(klient):
+    html = klient.get("/").text
+    css = klient.get("/stil.css").text
+    filer = re.findall(r'(?:src|href)="([^"]+)"', html) + re.findall(r"url\(([^)]+)\)", css)
+
+    assert {"app.js", "stil.css", "brygger.svg", "dm-sans-400.ttf"} <= set(filer)
+    for fil in filer:
+        assert klient.get(f"/{fil}").status_code == 200, fil

@@ -7,7 +7,8 @@
 4. **Duplikater** (`duplikater.py`): lik arbeidsgiver, tittel og sted = samme jobb.
 5. **Rangering** (`rangering.py`): gir poeng for ord i tittelen og forklarer poengsummen.
 6. **Tjeneste** (`tjeneste.py`): kjører hele flyten. Brukes av både kommandolinjen og API-et.
-7. **API** (`api.py`): FastAPI-app som serverer de rangerte jobbene.
+7. **API** (`api.py`): FastAPI-app som serverer de rangerte jobbene og nettsiden.
+8. **Nettside** (`frontend/`): henter `GET /jobber` én gang. Søk, sortering og kildevalg skjer i nettleseren.
 
 ## Valg og avveininger
 | Valg | Hvorfor | Ulempe |
@@ -20,4 +21,7 @@
 | Poeng ut fra ord i tittelen | Lett å forklare: hver jobb viser hvilke ord som ga poeng | En god jobb med en uvanlig tittel får få poeng |
 | Mellomlager i minnet | Ingen database å sette opp | Tømmes når programmet stopper, så kommandolinjen henter alltid på nytt |
 | Preferanser i TOML | Lett å lese og skrive, tillater kommentarer og støttes av Python uten ekstra pakker | Må redigeres for hånd |
+| Nettside uten rammeverk | Én liste trenger ikke React eller et byggesteg. Filene serveres som de er | Mer kode for hånd hvis siden vokser. JavaScript-koden har ingen automatiske tester |
+| Nettsiden serveres av API-et | Samme adresse, så CORS trengs ikke, og alt startes med én kommando | Nettside og API må kjøre sammen |
+| Annonsetekst settes inn med `textContent` | Annonsene er skrevet av andre, og HTML i en tittel skal ikke kunne kjøre kode | Formatering i titler vises som vanlig tekst |
 | Demodata for FINN | Vilkårene tillater ikke automatisk henting | Ingen ekte FINN-jobber |
