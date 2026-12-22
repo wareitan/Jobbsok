@@ -33,7 +33,7 @@ Testene bruker bare fiktive annonser.
 Se [docs/arkitektur.md](docs/arkitektur.md).
 
 ```
-kilder (nav, tihlde, finn-demo) → duplikatfjerning → filter → rangering → kommandolinje og API
+kilder (nav, tihlde, finn-demo) → filter → duplikatfjerning → rangering → kommandolinje og API
 ```
 
 ## Kom i gang

@@ -81,6 +81,16 @@ def test_filtrerer_etter_preferanser():
     assert ider(jobber) == ["a-Utvikler"]
 
 
+def test_duplikat_pa_feil_sted_skjuler_ikke_jobb_med_flere_steder():
+    # Begge regnes som "Oslo" i duplikatsjekken, men bare den andre ligger i Trondheim
+    a = lag_kilde("a", [lag_jobb("a", "Utvikler", sted="Oslo")])
+    b = lag_kilde("b", [lag_jobb("b", "Utvikler", sted="Oslo, Trondheim")])
+
+    jobber = finn_jobber({"steder": ["Trondheim"]}, [a, b])
+
+    assert ider(jobber) == ["b-Utvikler"]
+
+
 def test_rangerer_og_bruker_min_poeng():
     kilde = lag_kilde("a", [lag_jobb("a", "Kokk"), lag_jobb("a", "Utvikler")])
     preferanser = {"poeng": {"utvikler": 4}}

@@ -1,4 +1,4 @@
-"""Kobler sammen kilder, duplikatfjerning, filter og rangering.
+"""Kobler sammen kilder, filter, duplikatfjerning og rangering.
 
 Både kommandolinjen (__main__.py) og API-et bruker denne modulen, så logikken
 finnes bare ett sted.
@@ -71,7 +71,7 @@ def velg_kilder(preferanser: dict) -> list[ModuleType]:
 
 
 def finn_jobber(preferanser: dict, kilder: Iterable[ModuleType] | None = None) -> list[RangertJobb]:
-    """Henter fra kildene (via mellomlageret), fjerner duplikater, filtrerer og rangerer.
+    """Henter fra kildene (via mellomlageret), filtrerer, fjerner duplikater og rangerer.
 
     Uten `kilder` brukes de som står i preferansene. Testene sender inn sine egne.
     Er min_poeng satt i preferansene, tas bare jobber med minst så mange poeng med.
@@ -85,7 +85,9 @@ def finn_jobber(preferanser: dict, kilder: Iterable[ModuleType] | None = None) -
         except Exception:
             # Bredt med vilje: en feil i én kilde skal aldri stoppe de andre
             logger.exception("Kilden %s feilet, fortsetter uten den", kilde.__name__)
-    aktuelle = filtrer(fjern_duplikater(jobber), preferanser)
+    # Filteret må gå først. Ellers kan "Oslo" fortrenge duplikatet "Oslo, Trondheim",
+    # og så bli fjernet av stedsfilteret, slik at jobben forsvinner helt
+    aktuelle = fjern_duplikater(filtrer(jobber, preferanser))
     rangert = ranger(aktuelle, preferanser.get("poeng", {}))
     min_poeng = preferanser.get("min_poeng")
     if min_poeng is None:
