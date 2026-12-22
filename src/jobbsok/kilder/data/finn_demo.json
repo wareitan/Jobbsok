@@ -1,0 +1,29 @@
+{
+  "merknad": "DEMODATA. Alle annonser og firmaer er oppdiktet. Ingenting er hentet fra FINN.",
+  "annonser": [
+    {
+      "id": "1",
+      "tittel": "Sommerjobb som utvikler 2027",
+      "firma": "Eksempel AS",
+      "sted": "Trondheim"
+    },
+    {
+      "id": "2",
+      "tittel": "Sommerjobb som utvikler",
+      "firma": "Eksempel",
+      "sted": "Trondheim, Norge"
+    },
+    {
+      "id": "3",
+      "tittel": "Student til IT-støtte",
+      "firma": "Fiktiv Butikk AS",
+      "sted": "Oslo"
+    },
+    {
+      "id": "4",
+      "tittel": "Senior utvikler",
+      "firma": "Oppdiktet Konsulent AS",
+      "sted": "Trondheim"
+    }
+  ]
+}

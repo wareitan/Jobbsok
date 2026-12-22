@@ -9,7 +9,7 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 
 ## Funksjoner (planlagt)
 - [x] Henter annonser fra NAV og TIHLDE (én modul per kilde)
-- [ ] Demodata for FINN
+- [x] Demodata for FINN
 - [ ] Fjerner duplikater på tvers av kilder
 - [ ] Filtrerer etter preferanser (sted, omfang, nøkkelord) fra en konfigurasjonsfil
 - [ ] REST-API: `GET /jobber`, `GET /jobber/{id}`
@@ -20,7 +20,9 @@ Som informatikkstudent i Trondheim brukte jeg mye tid på å sjekke Finn, NAV og
 |---|---|---|
 | NAV | Ekte | [Offentlig stillingsfeed](https://navikt.github.io/pam-stilling-feed/) med egne [vilkår](https://arbeidsplassen.nav.no/vilkar-api) |
 | TIHLDE | Ekte | [Åpent API](https://github.com/TIHLDE/Photon/blob/main/apps/api/src/routes/job/list.ts) uten nøkkel. Jeg har ingen egen avtale, så det hentes høyst én gang i timen mens API-et kjører, og bare til lokal bruk |
-| FINN | Ikke hentet | [Brukervilkårene](https://www.finn.no/vilkar/brukervilkar-finn) forbyr automatisk henting uten skriftlig samtykke. Planen er fiktive demodata |
+| FINN | **Demo** (av som standard) | [Brukervilkårene](https://www.finn.no/vilkar/brukervilkar-finn) forbyr automatisk henting uten skriftlig samtykke. Kilden `finn-demo` er fire oppdiktede annonser |
+
+Velg kilder med `kilder` i `preferanser.toml`. Med `kilder = ["finn-demo"]` kan du prøve hele flyten uten nett: fire annonser blir til én, fordi resten er et duplikat, på feil sted eller får for få poeng.
 
 Testene bruker bare fiktive annonser.
 
@@ -28,7 +30,7 @@ Testene bruker bare fiktive annonser.
 Se [docs/arkitektur.md](docs/arkitektur.md).
 
 ```
-kilder (finn, nav, tihlde) → normalisering → duplikatfjerning → filter → API
+kilder (nav, tihlde, finn-demo) → normalisering → duplikatfjerning → filter → API
 ```
 
 ## Kom i gang

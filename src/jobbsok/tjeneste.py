@@ -12,15 +12,17 @@ from types import ModuleType
 
 from jobbsok.duplikater import fjern_duplikater
 from jobbsok.filter import filtrer
-from jobbsok.kilder import nav, tihlde
+from jobbsok.kilder import finn, nav, tihlde
 from jobbsok.modell import Jobb
 from jobbsok.rangering import RangertJobb, ranger
 
 logger = logging.getLogger(__name__)
 
 # Hver kilde er en modul med funksjonen hent() -> list[Jobb].
-# TODO: legg til finn (demodata) når den er ferdig
-KILDER = (nav, tihlde)
+# Nøklene er navnene som brukes i `kilder` i preferansene.
+KILDER: dict[str, ModuleType] = {"nav": nav, "tihlde": tihlde, "finn-demo": finn}
+# Brukes når preferansene ikke sier noe. Demodata må slås på med vilje
+STANDARDKILDER = ("nav", "tihlde")
 
 LEVETID = 15 * 60  # sekunder. En kilde kan ha sin egen LEVETID
 
@@ -57,11 +59,25 @@ class Mellomlager:
 LAGER = Mellomlager()
 
 
-def finn_jobber(preferanser: dict, kilder: Iterable[ModuleType] = KILDER) -> list[RangertJobb]:
-    """Henter fra alle kildene (via mellomlageret), fjerner duplikater, filtrerer og rangerer.
+def velg_kilder(preferanser: dict) -> list[ModuleType]:
+    """Kildene som står i preferansene, i samme rekkefølge. Ukjente navn gir en advarsel."""
+    valgte = []
+    for navn in preferanser.get("kilder", STANDARDKILDER):
+        if navn in KILDER:
+            valgte.append(KILDER[navn])
+        else:
+            logger.warning("Ukjent kilde %r. Velg blant: %s", navn, ", ".join(KILDER))
+    return valgte
 
+
+def finn_jobber(preferanser: dict, kilder: Iterable[ModuleType] | None = None) -> list[RangertJobb]:
+    """Henter fra kildene (via mellomlageret), fjerner duplikater, filtrerer og rangerer.
+
+    Uten `kilder` brukes de som står i preferansene. Testene sender inn sine egne.
     Er min_poeng satt i preferansene, tas bare jobber med minst så mange poeng med.
     """
+    if kilder is None:
+        kilder = velg_kilder(preferanser)
     jobber: list[Jobb] = []
     for kilde in kilder:
         try:

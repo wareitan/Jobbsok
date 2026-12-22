@@ -1,5 +1,9 @@
 # Kopier til preferanser.toml og tilpass. preferanser.toml lastes ikke opp til GitHub.
 
+# Hvor annonsene hentes fra: "nav", "tihlde" og "finn-demo".
+# "finn-demo" er oppdiktede annonser som viser hvordan flyten virker.
+kilder = ["nav", "tihlde"]
+
 # Noen kilder skriver campus i stedet for by, så ta med begge deler
 steder = ["Trondheim", "Gløshaugen", "Dragvoll", "Digitalt"]
 maks_stillingsprosent = 40

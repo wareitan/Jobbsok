@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 @dataclass
 class Jobb:
-    kilde: str  # f.eks. "finn"
+    kilde: str  # f.eks. "nav"
     id: str  # id hos kilden
     tittel: str
     arbeidsgiver: str

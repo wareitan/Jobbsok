@@ -6,9 +6,10 @@ import pytest
 
 from jobbsok import __main__ as kommandolinje
 from jobbsok import tjeneste
+from jobbsok.kilder import finn, nav, tihlde
 from jobbsok.modell import Jobb
 from jobbsok.rangering import RangertJobb
-from jobbsok.tjeneste import LEVETID, Mellomlager, finn_jobber
+from jobbsok.tjeneste import LEVETID, Mellomlager, finn_jobber, velg_kilder
 
 
 class FalskKlokke:
@@ -101,6 +102,27 @@ def test_kilde_som_feiler_stopper_ikke_resten(caplog):
     assert "odelagt" in caplog.text
 
 
+def test_demodata_er_av_som_standard():
+    assert velg_kilder({}) == [nav, tihlde]
+
+
+def test_velger_kilder_fra_preferansene():
+    assert velg_kilder({"kilder": ["finn-demo", "nav"]}) == [finn, nav]
+    assert velg_kilder({"kilder": []}) == []
+
+
+def test_ukjent_kilde_gir_advarsel(caplog):
+    assert velg_kilder({"kilder": ["navv", "tihlde"]}) == [tihlde]
+    assert "navv" in caplog.text
+
+
+def test_finn_jobber_bruker_kildene_i_preferansene(monkeypatch):
+    kilde = lag_kilde("a", [lag_jobb("a", "Utvikler")])
+    monkeypatch.setitem(tjeneste.KILDER, "a", kilde)
+
+    assert ider(finn_jobber({"kilder": ["a"]})) == ["a-Utvikler"]
+
+
 def test_nytt_kall_innen_levetiden_henter_ikke_pa_nytt(klokke):
     kilde = lag_kilde_med_svar([lag_jobb("a", "Utvikler")])
 
@@ -183,4 +205,5 @@ def test_kommandolinjen_skriver_ut_jobbene(monkeypatch, capsys):
     utskrift = capsys.readouterr().out
     assert "Utvikler" in utskrift
     assert "4 poeng: utvikler +4" in utskrift
+    assert "Firma, Trondheim [a]" in utskrift
     assert "Fant 1 jobber" in utskrift

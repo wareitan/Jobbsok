@@ -17,7 +17,7 @@ def main() -> None:
         jobb = rangert.jobb
         print(jobb.tittel)
         print(f"  {rangert.forklaring()}")
-        print(f"  {jobb.arbeidsgiver}, {jobb.sted}\n  {jobb.url}\n")
+        print(f"  {jobb.arbeidsgiver}, {jobb.sted} [{jobb.kilde}]\n  {jobb.url}\n")
     print(f"Fant {len(jobber)} jobber")
 
 
